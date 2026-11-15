@@ -42,7 +42,11 @@ export function usePendulumPhysics(
 
   useEffect(() => {
     const board = boardRef.current;
-    if (!enabled || !board) return;
+    // Diagnostic kill-switch for Fase 2 A/B testing
+    const isKillSwitched =
+      typeof window !== "undefined" &&
+      window.localStorage?.getItem("dbg_noPendulum") === "1";
+    if (!enabled || !board || isKillSwitched) return;
 
     // Parametri dell'oscillatore armonico smorzato (molla + attrito)
     const MAX_TILT = 22; // Inclinazione massima in gradi

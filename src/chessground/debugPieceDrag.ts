@@ -9,6 +9,8 @@ export function initPieceDragDebugger() {
       reset: () => void;
       dump: () => void;
       copy: () => void;
+      disablePendulum?: () => void;
+      enablePendulum?: () => void;
       stop: () => void;
     };
     copy?: (str: string) => void;
@@ -162,6 +164,14 @@ export function initPieceDragDebugger() {
         navigator.clipboard.writeText(str);
       }
       console.log("copied", log.length, "entries");
+    },
+    disablePendulum() {
+      localStorage.setItem("dbg_noPendulum", "1");
+      console.log("[DEBUG_PIECE_DRAG] Pendulum disabled (dbg_noPendulum=1). Reload page to apply.");
+    },
+    enablePendulum() {
+      localStorage.removeItem("dbg_noPendulum");
+      console.log("[DEBUG_PIECE_DRAG] Pendulum enabled. Reload page to apply.");
     },
     stop() {
       document.removeEventListener("pointerdown", onDown, true);
