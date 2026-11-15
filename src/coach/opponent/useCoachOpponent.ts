@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef } from "react";
+import { Chess, makeUci } from "chessops";
+import { parseFen } from "chessops/fen";
 import { commands } from "@/bindings";
 import type { CoachPersona } from "../personas/types";
 import { getBookMove } from "./opening";
@@ -38,13 +40,11 @@ export function useCoachOpponent({
       window.clearTimeout(timeoutRef.current);
       timeoutRef.current = null;
     }
-    if (enginePath) {
-      commands.stopEngine(enginePath, tabId).catch(() => {});
-    }
-  }, [enginePath, tabId]);
+    commands.stopEngine("coach_opponent", tabId).catch(() => {});
+  }, [tabId]);
 
   useEffect(() => {
-    if (!isBotTurn || isGameOver || !enginePath) {
+    if (!isBotTurn || isGameOver) {
       cancelPendingTurn();
       return;
     }
@@ -68,6 +68,30 @@ export function useCoachOpponent({
             onBotMove(bookMove);
           }
         }, delay);
+        return;
+      }
+
+      // Step 2: Fallback if no engine is configured
+      if (!enginePath) {
+        try {
+          const setup = parseFen(currentFen).unwrap();
+          const p = Chess.fromSetup(setup).unwrap();
+          const legal: { from: number; to: number }[] = [];
+          for (const [from, dests] of p.allDests()) {
+            for (const to of dests) {
+              legal.push({ from, to });
+            }
+          }
+          if (legal.length > 0) {
+            const chosen = legal[Math.floor(Math.random() * legal.length)];
+            const delay = calculateThinkingDelay(coach.style.tempo);
+            timeoutRef.current = window.setTimeout(() => {
+              if (!isCancelled) {
+                onBotMove(makeUci(chosen));
+              }
+            }, delay);
+          }
+        } catch {}
         return;
       }
 
