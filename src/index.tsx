@@ -58,6 +58,12 @@ dayjs.extend(customParseFormat);
 
 setAutoFreeze(false);
 
+if (import.meta.env.DEV) {
+  import("./chessground/debugPieceDrag").then(({ initPieceDragDebugger }) => {
+    initPieceDragDebugger();
+  });
+}
+
 const container = document.getElementById("app");
 const root = createRoot(container!);
 root.render(<App />);
