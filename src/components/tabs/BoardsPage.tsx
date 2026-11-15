@@ -19,6 +19,7 @@ import BoardAnalysis from "../boards/BoardAnalysis";
 import BoardGame from "../boards/BoardGame";
 import { TreeStateProvider } from "../common/TreeStateContext";
 import Puzzles from "../puzzles/Puzzles";
+import { BoardCoach } from "@/coach/ui/BoardCoach";
 import { BoardTab } from "./BoardTab";
 import ConfirmChangesModal from "./ConfirmChangesModal";
 import NewTabHome from "./NewTabHome";
@@ -388,6 +389,17 @@ function TabSwitch({ tab }: { tab: Tab }) {
               resize={{ minimumPaneSizePercentage: 0 }}
             />
             <Puzzles id={tab.value} />
+          </TreeStateProvider>
+        ))
+        .with("coach", () => (
+          <TreeStateProvider id={tab.value}>
+            <Mosaic<ViewId>
+              renderTile={(id) => fullLayout[id]}
+              value={currentLayoutNode}
+              onChange={handleLayoutChange}
+              resize={{ minimumPaneSizePercentage: 0 }}
+            />
+            <BoardCoach tabId={tab.value} />
           </TreeStateProvider>
         ))
         .exhaustive()}

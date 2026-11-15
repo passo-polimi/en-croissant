@@ -6,6 +6,7 @@ import {
   IconDatabase,
   IconEdit,
   IconPuzzle,
+  IconSparkles,
   IconX,
   IconZoomCheck,
 } from "@tabler/icons-react";
@@ -130,6 +131,9 @@ export function BoardTab({
 }
 
 function TabIcon({ tab, tabType }: { tab: Tab; tabType: string }) {
+  if (tabType === "coach") {
+    return <IconSparkles size="0.875rem" />;
+  }
   if (tabType === "puzzles") {
     return <IconPuzzle size="0.875rem" />;
   }

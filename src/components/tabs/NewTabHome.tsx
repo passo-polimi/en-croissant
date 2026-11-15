@@ -33,6 +33,7 @@ import {
   IconClock,
   IconFileImport,
   IconPuzzle,
+  IconSparkles,
   IconTarget,
   IconTargetArrow,
 } from "@tabler/icons-react";
@@ -224,6 +225,24 @@ export default function NewTabHome({ id }: { id: string }) {
       label: t("Home.Card.ImportGame.Button"),
       onClick: () => {
         setOpenModal(true);
+      },
+    },
+    {
+      icon: <IconSparkles size={60} color="#81B64C" />,
+      title: t("Home.Card.Coach.Title", { defaultValue: "Allenamento con Coach" }),
+      description: t("Home.Card.Coach.Desc", {
+        defaultValue:
+          "Affronta bot con stile e forza calibrati, guidato dai commenti e consigli in tempo reale del coach.",
+      }),
+      label: t("Home.Card.Coach.Button", { defaultValue: "Gioca con Coach" }),
+      onClick: () => {
+        setTabs((prev) => {
+          const tab = prev.find((t) => t.value === id);
+          if (!tab) return prev;
+          tab.name = t("Home.CoachMode", { defaultValue: "Allenamento con Coach" });
+          tab.type = "coach";
+          return [...prev];
+        });
       },
     },
     {
