@@ -1,23 +1,20 @@
 import { type RefObject, useEffect, useRef } from "react";
 
 /**
- * Hook che implementa la fisica del pendolo e cardine per i pezzi degli scacchi
- * durante il trascinamento (drag) con il mouse o touch.
+ * Hook implementing pendulum and hinge physics for chess pieces during mouse or touch dragging.
  *
- * Dinamica fisica del cardine (hinge) e selezione:
- * 1. Selezione pulita (click-to-move): se l'utente clicca semplicemente su un pezzo
- *    per selezionarlo senza superare la soglia di trascinamento (4px), il pezzo non
- *    subisce alcun sollevamento né micro-spostamento, rimanendo perfettamente piatto
- *    e centrato sulla casella di partenza.
- * 2. Trascinamento reale (drag): non appena il puntatore supera i 4px con il tasto
- *    premuto, il pezzo si solleva con classe `.cg-drag-active` e scala 1.12.
- * 3. Movimento fedele e fulcro naturale:
- *    - Il pezzo segue fedelmente e istantaneamente la mano/mouse.
- *    - Fulcro cardine rigidamente posizionato a (50% X, 15% Y) vicino alla testa del pezzo.
- *    - Inerzia fisica del pendolo:
- *      * Movimento a destra (vx > 0) -> inclinazione oraria: la base arretra verso SINISTRA.
- *      * Movimento a sinistra (vx < 0) -> inclinazione antioraria: la base arretra verso DESTRA.
- * 4. Al rilascio (drop) o de-selezione: pulizia immediata e ripristino vanilla per Chessground.
+ * Physics and interaction principles:
+ * 1. Clean click-to-move selection: If the user simply clicks a piece without exceeding
+ *    the drag threshold (4px), no animation or lift occurs.
+ * 2. Drag & Drop with Single Writer principle:
+ *    - Chessground exclusively controls `el.style.transform` (translation).
+ *    - Tilt (rotation around hinge at 50% X, 15% Y) and scale 1.12 are applied via
+ *      additive Web Animations API (`composite: 'add'`).
+ *    - This completely eliminates transform write conflicts and avoids stale pickup translations.
+ * 3. Inverted pendulum inertia:
+ *    - Move right (vx > 0) -> clockwise tilt (base lags left).
+ *    - Move left (vx < 0) -> counter-clockwise tilt (base lags right).
+ * 4. Teardown: Immediate cleanup on drop, mouseup, blur, escape, or drag cancel.
  */
 export function usePendulumPhysics(
   boardRef: RefObject<HTMLDivElement | null>,
@@ -29,7 +26,7 @@ export function usePendulumPhysics(
   const startXRef = useRef(0);
   const startYRef = useRef(0);
   const activePieceRef = useRef<HTMLElement | null>(null);
-  const rawTranslateRef = useRef("");
+  const activeAnimRef = useRef<Animation | null>(null);
   const lastMouseXRef = useRef(0);
   const lastMouseYRef = useRef(0);
   const lastMoveTimeRef = useRef(0);
@@ -42,45 +39,33 @@ export function usePendulumPhysics(
 
   useEffect(() => {
     const board = boardRef.current;
-    // Diagnostic kill-switch for Fase 2 A/B testing
+    // Diagnostic kill-switch for A/B testing
     const isKillSwitched =
       typeof window !== "undefined" &&
       window.localStorage?.getItem("dbg_noPendulum") === "1";
     if (!enabled || !board || isKillSwitched) return;
 
-    // Parametri dell'oscillatore armonico smorzato (molla + attrito)
-    const MAX_TILT = 22; // Inclinazione massima in gradi
-    const TILT_SENSITIVITY = 0.016; // Gradi per (px/sec) di velocità puntatore
-    const STIFFNESS = 185; // Costante elastica di richiamo
-    const DAMPING = 12; // Smorzamento dell'inerzia
-
-    const applyPieceTransform = (
-      el: HTMLElement,
-      translateStr: string,
-      angle: number
-    ) => {
-      if (!translateStr) return;
-      el.style.setProperty(
-        "transform",
-        `${translateStr} rotate(${angle.toFixed(2)}deg) scale(1.12)`
-      );
-    };
+    // Damped harmonic oscillator constants
+    const MAX_TILT = 22; // Maximum tilt angle in degrees
+    const TILT_SENSITIVITY = 0.016; // Degrees per (px/sec) of pointer speed
+    const STIFFNESS = 185; // Spring return stiffness
+    const DAMPING = 12; // Inertia damping
 
     const cleanupActivePiece = () => {
-      const activeEl = activePieceRef.current;
-      if (activeEl) {
+      if (activeAnimRef.current) {
         try {
-          delete (activeEl.style as unknown as Record<string, unknown>).transform;
+          activeAnimRef.current.cancel();
         } catch {
           // ignore
         }
-        activeEl.classList.remove("cg-drag-active");
-        if (rawTranslateRef.current) {
-          activeEl.style.setProperty("transform", rawTranslateRef.current);
-        }
-        activePieceRef.current = null;
-        rawTranslateRef.current = "";
+        activeAnimRef.current = null;
       }
+      const activeEl = activePieceRef.current;
+      if (activeEl) {
+        activeEl.classList.remove("cg-drag-active");
+        activePieceRef.current = null;
+      }
+      isDraggingRef.current = false;
     };
 
     const stepPhysics = () => {
@@ -93,7 +78,7 @@ export function usePendulumPhysics(
 
       const activeEl = activePieceRef.current;
 
-      // Se il drag è terminato o il pezzo non è più in modalità dragging, ripulisci
+      // Clean up if drag has ended or piece is no longer marked dragging by Chessground
       if (
         !isMouseDownRef.current ||
         !isDraggingRef.current ||
@@ -107,14 +92,14 @@ export function usePendulumPhysics(
         return;
       }
 
-      // Se il mouse è fermo da oltre 35ms, la velocità decade gradualmente
+      // Decay mouse velocity if pointer is stationary
       if (now - lastMoveTimeRef.current > 35) {
         mouseVxRef.current *= Math.pow(0.05, dt * 15);
       }
 
-      // Inerzia fisica del pendolo:
-      // vx > 0 (destra) -> targetAngle > 0 (orario): la base arretra verso sinistra
-      // vx < 0 (sinistra) -> targetAngle < 0 (antiorario): la base arretra verso destra
+      // Inverted pendulum physics:
+      // vx > 0 (right) -> targetAngle > 0 (clockwise): bottom lags to left
+      // vx < 0 (left)  -> targetAngle < 0 (counter-clockwise): bottom lags to right
       const targetAngle = isMouseDownRef.current
         ? Math.max(
             -MAX_TILT,
@@ -133,9 +118,14 @@ export function usePendulumPhysics(
       angleRef.current += angularVelocityRef.current * dt;
       angleRef.current = Math.max(-28, Math.min(28, angleRef.current));
 
-      // Applica la rotazione e scala composte con la traslazione corrente
-      if (activeEl && rawTranslateRef.current) {
-        applyPieceTransform(activeEl, rawTranslateRef.current, angleRef.current);
+      // Update additive WAAPI animation keyframes
+      if (activeAnimRef.current?.effect) {
+        const effect = activeAnimRef.current.effect as KeyframeEffect;
+        const transformStr = `rotate(${angleRef.current.toFixed(2)}deg) scale(1.12)`;
+        effect.setKeyframes([
+          { transform: transformStr },
+          { transform: transformStr },
+        ]);
       }
 
       rafIdRef.current = requestAnimationFrame(stepPhysics);
@@ -156,7 +146,7 @@ export function usePendulumPhysics(
     const handlePointerMove = (clientX: number, clientY: number) => {
       if (!isMouseDownRef.current) return;
 
-      // Se non ha ancora superato la soglia di drag (4px), l'utente sta solo cliccando
+      // Require exceeding 4px threshold to distinguish click from drag
       if (!hasDragMovedRef.current) {
         const distSq =
           (clientX - startXRef.current) ** 2 +
@@ -178,7 +168,7 @@ export function usePendulumPhysics(
       const instantVx = dx / dt;
       const instantVy = dy / dt;
 
-      // Filtro passa-basso per smussare le letture di velocità
+      // Low-pass filter for smooth velocity readings
       mouseVxRef.current = mouseVxRef.current * 0.35 + instantVx * 0.65;
       mouseVyRef.current = mouseVyRef.current * 0.35 + instantVy * 0.65;
 
@@ -186,7 +176,7 @@ export function usePendulumPhysics(
       lastMouseYRef.current = clientY;
       lastMoveTimeRef.current = now;
 
-      // Individua il pezzo che Chessground sta trascinando
+      // Locate dragging piece managed by Chessground
       const draggingPiece = board.querySelector(
         "piece.dragging"
       ) as HTMLElement | null;
@@ -200,25 +190,23 @@ export function usePendulumPhysics(
           isDraggingRef.current = true;
           activePieceRef.current = draggingPiece;
           draggingPiece.classList.add("cg-drag-active");
-          rawTranslateRef.current = draggingPiece.style.transform || "";
 
-          // Intercetta l'assegnazione di traslazione di Chessground
-          Object.defineProperty(draggingPiece.style, "transform", {
-            get() {
-              return rawTranslateRef.current;
-            },
-            set(val: string) {
-              rawTranslateRef.current = val;
-              applyPieceTransform(draggingPiece, val, angleRef.current);
-            },
-            configurable: true,
-          });
-
-          applyPieceTransform(
-            draggingPiece,
-            rawTranslateRef.current,
-            angleRef.current
-          );
+          // Apply additive rotation & scale using Web Animations API
+          if (typeof draggingPiece.animate === "function") {
+            const initialTransform = `rotate(${angleRef.current.toFixed(2)}deg) scale(1.12)`;
+            activeAnimRef.current = draggingPiece.animate(
+              [
+                { transform: initialTransform },
+                { transform: initialTransform },
+              ],
+              {
+                duration: 1000,
+                iterations: Infinity,
+                fill: "both",
+                composite: "add",
+              }
+            );
+          }
 
           if (!rafIdRef.current) {
             lastPhysicsTimeRef.current = performance.now();
@@ -235,7 +223,6 @@ export function usePendulumPhysics(
       mouseVxRef.current = 0;
       mouseVyRef.current = 0;
 
-      // Ripulisci immediatamente lo stile del pezzo al rilascio/drop
       cleanupActivePiece();
       angleRef.current = 0;
       angularVelocityRef.current = 0;
@@ -245,7 +232,7 @@ export function usePendulumPhysics(
       }
     };
 
-    // Gestori eventi Mouse
+    // Mouse event handlers
     const onMouseDown = (e: MouseEvent) => {
       if (e.button !== 0) return;
       handlePointerDown(e.clientX, e.clientY);
@@ -259,7 +246,7 @@ export function usePendulumPhysics(
       handlePointerUp();
     };
 
-    // Gestori eventi Touch
+    // Touch event handlers
     const onTouchStart = (e: TouchEvent) => {
       if (e.touches.length === 1) {
         handlePointerDown(e.touches[0].clientX, e.touches[0].clientY);
@@ -276,7 +263,13 @@ export function usePendulumPhysics(
       handlePointerUp();
     };
 
-    // Ascolto eventi standard Mouse e Touch sincronizzati con Chessground
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        handlePointerUp();
+      }
+    };
+
+    // Register events synchronized with Chessground
     board.addEventListener("mousedown", onMouseDown, {
       capture: true,
       passive: true,
@@ -307,6 +300,9 @@ export function usePendulumPhysics(
       passive: true,
     });
 
+    window.addEventListener("blur", onMouseUp, { passive: true });
+    document.addEventListener("keydown", onKeyDown, { passive: true });
+
     return () => {
       if (rafIdRef.current) {
         cancelAnimationFrame(rafIdRef.current);
@@ -321,6 +317,9 @@ export function usePendulumPhysics(
       document.removeEventListener("touchmove", onTouchMove, true);
       document.removeEventListener("touchend", onTouchEnd, true);
       document.removeEventListener("touchcancel", onTouchEnd, true);
+
+      window.removeEventListener("blur", onMouseUp);
+      document.removeEventListener("keydown", onKeyDown);
     };
   }, [boardRef, enabled]);
 }

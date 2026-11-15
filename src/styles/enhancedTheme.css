@@ -124,6 +124,7 @@ html[data-ui-theme="enhanced"] cg-board {
 
 /* 8. Micro-animazioni pezzi fluida e fisica del pendolo in presa (Cardine) */
 html[data-ui-theme="enhanced"] cg-board piece.dragging {
+  animation: none !important;
   transition: none !important;
 }
 
