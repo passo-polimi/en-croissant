@@ -123,6 +123,10 @@ html[data-ui-theme="enhanced"] cg-board {
 }
 
 /* 8. Micro-animazioni pezzi fluida e fisica del pendolo in presa (Cardine) */
+html[data-ui-theme="enhanced"] cg-board piece.dragging {
+  transition: none !important;
+}
+
 html[data-ui-theme="enhanced"] cg-board piece.dragging.cg-drag-active {
   cursor: grabbing !important;
   z-index: 25 !important;
@@ -132,7 +136,7 @@ html[data-ui-theme="enhanced"] cg-board piece.dragging.cg-drag-active {
   transition: filter 0.12s ease-out !important;
 }
 
-html[data-ui-theme="enhanced"] .cg-wrap piece:not(.cg-drag-active) {
+html[data-ui-theme="enhanced"] .cg-wrap piece:not(.dragging):not(.cg-drag-active) {
   transition: transform 0.16s cubic-bezier(0.25, 0.1, 0.25, 1),
               filter 0.14s ease-out;
 }

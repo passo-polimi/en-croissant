@@ -2,27 +2,28 @@ import { type RefObject, useEffect, useRef } from "react";
 
 /**
  * Hook che implementa la fisica del pendolo e cardine per i pezzi degli scacchi
- * durante il trascinamento (drag) con il mouse/touch.
+ * durante il trascinamento (drag) con il mouse o touch.
  *
  * Dinamica fisica del cardine (hinge) e selezione:
  * 1. Selezione pulita (click-to-move): se l'utente clicca semplicemente su un pezzo
  *    per selezionarlo senza superare la soglia di trascinamento (4px), il pezzo non
  *    subisce alcun sollevamento né micro-spostamento, rimanendo perfettamente piatto
  *    e centrato sulla casella di partenza.
- * 2. Trascinamento reale (drag): solo quando il puntatore supera i 4px con il tasto
+ * 2. Trascinamento reale (drag): non appena il puntatore supera i 4px con il tasto
  *    premuto, il pezzo si solleva con classe `.cg-drag-active` e scala 1.12.
- * 3. Inerzia specchiata corretta:
- *    - Movimento a destra (vx > 0) -> targetAngle > 0 -> rotazione oraria: la base del pezzo
- *      arretra verso SINISTRA per inerzia.
- *    - Movimento a sinistra (vx < 0) -> targetAngle < 0 -> rotazione antioraria: la base del pezzo
- *      arretra verso DESTRA per inerzia.
- * 4. Al rilascio (drop) o de-selezione: l'intercettore viene ripulito istantaneamente e il pezzo
- *    si riallinea dritto e stabile.
+ * 3. Movimento fedele e fulcro naturale:
+ *    - Il pezzo segue fedelmente e istantaneamente la mano/mouse.
+ *    - Fulcro cardine rigidamente posizionato a (50% X, 15% Y) vicino alla testa del pezzo.
+ *    - Inerzia fisica del pendolo:
+ *      * Movimento a destra (vx > 0) -> inclinazione oraria: la base arretra verso SINISTRA.
+ *      * Movimento a sinistra (vx < 0) -> inclinazione antioraria: la base arretra verso DESTRA.
+ * 4. Al rilascio (drop) o de-selezione: pulizia immediata e ripristino vanilla per Chessground.
  */
 export function usePendulumPhysics(
   boardRef: RefObject<HTMLDivElement | null>,
   enabled: boolean
 ) {
+  const isMouseDownRef = useRef(false);
   const isDraggingRef = useRef(false);
   const hasDragMovedRef = useRef(false);
   const startXRef = useRef(0);
@@ -43,9 +44,9 @@ export function usePendulumPhysics(
     const board = boardRef.current;
     if (!enabled || !board) return;
 
-    // Parametri dell'oscillatore armonico smorzato
+    // Parametri dell'oscillatore armonico smorzato (molla + attrito)
     const MAX_TILT = 22; // Inclinazione massima in gradi
-    const TILT_SENSITIVITY = 0.016; // Gradi per (px/sec) di velocità del puntatore
+    const TILT_SENSITIVITY = 0.016; // Gradi per (px/sec) di velocità puntatore
     const STIFFNESS = 185; // Costante elastica di richiamo
     const DAMPING = 12; // Smorzamento dell'inerzia
 
@@ -55,8 +56,6 @@ export function usePendulumPhysics(
       angle: number
     ) => {
       if (!translateStr) return;
-      // Valutazione da sinistra a destra: translate posiziona in coordinate assolute;
-      // rotate e scale operano attorno al cardine (50% 15%)
       el.style.setProperty(
         "transform",
         `${translateStr} rotate(${angle.toFixed(2)}deg) scale(1.12)`
@@ -90,8 +89,13 @@ export function usePendulumPhysics(
 
       const activeEl = activePieceRef.current;
 
-      // Se il pezzo ha perso la classe dragging o il drag è terminato, ripulisci
-      if (!isDraggingRef.current || !activeEl || !activeEl.classList.contains("dragging")) {
+      // Se il drag è terminato o il pezzo non è più in modalità dragging, ripulisci
+      if (
+        !isMouseDownRef.current ||
+        !isDraggingRef.current ||
+        !activeEl ||
+        !activeEl.classList.contains("dragging")
+      ) {
         cleanupActivePiece();
         angleRef.current = 0;
         angularVelocityRef.current = 0;
@@ -99,22 +103,21 @@ export function usePendulumPhysics(
         return;
       }
 
-      // Se il puntatore è fermo da più di 35ms, la velocità decade dolcemente
+      // Se il mouse è fermo da oltre 35ms, la velocità decade gradualmente
       if (now - lastMoveTimeRef.current > 35) {
         mouseVxRef.current *= Math.pow(0.05, dt * 15);
       }
 
       // Inerzia fisica del pendolo:
-      // vx > 0 (verso destra) -> targetAngle > 0 (orario): la base arretra verso sinistra
-      // vx < 0 (verso sinistra) -> targetAngle < 0 (antiorario): la base arretra verso destra
-      const targetAngle = isDraggingRef.current
+      // vx > 0 (destra) -> targetAngle > 0 (orario): la base arretra verso sinistra
+      // vx < 0 (sinistra) -> targetAngle < 0 (antiorario): la base arretra verso destra
+      const targetAngle = isMouseDownRef.current
         ? Math.max(
             -MAX_TILT,
             Math.min(MAX_TILT, mouseVxRef.current * TILT_SENSITIVITY)
           )
         : 0;
 
-      // Leggera modulazione della rigidità con la velocità verticale
       const currentStiffness =
         STIFFNESS * Math.max(0.75, Math.min(1.4, 1 - mouseVyRef.current * 0.0004));
 
@@ -126,56 +129,35 @@ export function usePendulumPhysics(
       angleRef.current += angularVelocityRef.current * dt;
       angleRef.current = Math.max(-28, Math.min(28, angleRef.current));
 
-      // Applica la rotazione aggiornata insieme alla traslazione corrente di Chessground
+      // Applica la rotazione e scala composte con la traslazione corrente
       if (activeEl && rawTranslateRef.current) {
         applyPieceTransform(activeEl, rawTranslateRef.current, angleRef.current);
-      }
-
-      // Se non si sta più trascinando e l'oscillazione si è estinta, pulisci e termina il loop
-      if (
-        !isDraggingRef.current &&
-        Math.abs(angleRef.current) < 0.05 &&
-        Math.abs(angularVelocityRef.current) < 0.05
-      ) {
-        cleanupActivePiece();
-        angleRef.current = 0;
-        angularVelocityRef.current = 0;
-        rafIdRef.current = null;
-        return;
       }
 
       rafIdRef.current = requestAnimationFrame(stepPhysics);
     };
 
-    const onPointerDown = (e: PointerEvent) => {
-      if (e.button !== 0) return; // solo click sinistro
-      startXRef.current = e.clientX;
-      startYRef.current = e.clientY;
-      lastMouseXRef.current = e.clientX;
-      lastMouseYRef.current = e.clientY;
+    const handlePointerDown = (clientX: number, clientY: number) => {
+      isMouseDownRef.current = true;
+      startXRef.current = clientX;
+      startYRef.current = clientY;
+      lastMouseXRef.current = clientX;
+      lastMouseYRef.current = clientY;
       lastMoveTimeRef.current = performance.now();
       hasDragMovedRef.current = false;
       mouseVxRef.current = 0;
       mouseVyRef.current = 0;
     };
 
-    const onPointerMove = (e: PointerEvent) => {
-      // Se nessun pulsante del mouse è premuto, non è in corso alcun trascinamento
-      if (e.buttons !== 1) {
-        if (isDraggingRef.current) {
-          isDraggingRef.current = false;
-          cleanupActivePiece();
-        }
-        return;
-      }
+    const handlePointerMove = (clientX: number, clientY: number) => {
+      if (!isMouseDownRef.current) return;
 
-      // Se non ha ancora superato la soglia di drag (4px), non sollevare il pezzo
+      // Se non ha ancora superato la soglia di drag (4px), l'utente sta solo cliccando
       if (!hasDragMovedRef.current) {
         const distSq =
-          (e.clientX - startXRef.current) ** 2 +
-          (e.clientY - startYRef.current) ** 2;
+          (clientX - startXRef.current) ** 2 +
+          (clientY - startYRef.current) ** 2;
         if (distSq < 16) {
-          // L'utente sta solo cliccando o selezionando: non attivare il sollevamento
           return;
         }
         hasDragMovedRef.current = true;
@@ -186,21 +168,21 @@ export function usePendulumPhysics(
         0.001,
         Math.min((now - lastMoveTimeRef.current) / 1000, 0.05)
       );
-      const dx = e.clientX - lastMouseXRef.current;
-      const dy = e.clientY - lastMouseYRef.current;
+      const dx = clientX - lastMouseXRef.current;
+      const dy = clientY - lastMouseYRef.current;
 
       const instantVx = dx / dt;
       const instantVy = dy / dt;
 
-      // Filtro passa-basso per smussare le letture del sensore
+      // Filtro passa-basso per smussare le letture di velocità
       mouseVxRef.current = mouseVxRef.current * 0.35 + instantVx * 0.65;
       mouseVyRef.current = mouseVyRef.current * 0.35 + instantVy * 0.65;
 
-      lastMouseXRef.current = e.clientX;
-      lastMouseYRef.current = e.clientY;
+      lastMouseXRef.current = clientX;
+      lastMouseYRef.current = clientY;
       lastMoveTimeRef.current = now;
 
-      // Rileva il pezzo che Chessground ha impostato in modalità dragging
+      // Individua il pezzo che Chessground sta trascinando
       const draggingPiece = board.querySelector(
         "piece.dragging"
       ) as HTMLElement | null;
@@ -216,7 +198,7 @@ export function usePendulumPhysics(
           draggingPiece.classList.add("cg-drag-active");
           rawTranslateRef.current = draggingPiece.style.transform || "";
 
-          // Intercetta l'assegnazione di Chessground a el.style.transform
+          // Intercetta l'assegnazione di traslazione di Chessground
           Object.defineProperty(draggingPiece.style, "transform", {
             get() {
               return rawTranslateRef.current;
@@ -242,13 +224,14 @@ export function usePendulumPhysics(
       }
     };
 
-    const onPointerUp = () => {
+    const handlePointerUp = () => {
+      isMouseDownRef.current = false;
       hasDragMovedRef.current = false;
       isDraggingRef.current = false;
       mouseVxRef.current = 0;
       mouseVyRef.current = 0;
 
-      // Ripulisci immediatamente lo stile del pezzo al rilascio
+      // Ripulisci immediatamente lo stile del pezzo al rilascio/drop
       cleanupActivePiece();
       angleRef.current = 0;
       angularVelocityRef.current = 0;
@@ -258,22 +241,64 @@ export function usePendulumPhysics(
       }
     };
 
-    // Ascolto eventi Pointer unificati (mouse, touch, penna) in fase di cattura
-    board.addEventListener("pointerdown", onPointerDown, {
+    // Gestori eventi Mouse
+    const onMouseDown = (e: MouseEvent) => {
+      if (e.button !== 0) return;
+      handlePointerDown(e.clientX, e.clientY);
+    };
+
+    const onMouseMove = (e: MouseEvent) => {
+      handlePointerMove(e.clientX, e.clientY);
+    };
+
+    const onMouseUp = () => {
+      handlePointerUp();
+    };
+
+    // Gestori eventi Touch
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length === 1) {
+        handlePointerDown(e.touches[0].clientX, e.touches[0].clientY);
+      }
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (e.touches.length === 1) {
+        handlePointerMove(e.touches[0].clientX, e.touches[0].clientY);
+      }
+    };
+
+    const onTouchEnd = () => {
+      handlePointerUp();
+    };
+
+    // Ascolto eventi standard Mouse e Touch sincronizzati con Chessground
+    board.addEventListener("mousedown", onMouseDown, {
+      capture: true,
+      passive: true,
+    });
+    document.addEventListener("mousemove", onMouseMove, {
+      capture: true,
+      passive: true,
+    });
+    document.addEventListener("mouseup", onMouseUp, {
       capture: true,
       passive: true,
     });
 
-    window.addEventListener("pointermove", onPointerMove, {
+    board.addEventListener("touchstart", onTouchStart, {
       capture: true,
       passive: true,
     });
-
-    window.addEventListener("pointerup", onPointerUp, {
+    document.addEventListener("touchmove", onTouchMove, {
       capture: true,
       passive: true,
     });
-    window.addEventListener("pointercancel", onPointerUp, {
+    document.addEventListener("touchend", onTouchEnd, {
+      capture: true,
+      passive: true,
+    });
+    document.addEventListener("touchcancel", onTouchEnd, {
       capture: true,
       passive: true,
     });
@@ -284,10 +309,14 @@ export function usePendulumPhysics(
         rafIdRef.current = null;
       }
       cleanupActivePiece();
-      board.removeEventListener("pointerdown", onPointerDown, true);
-      window.removeEventListener("pointermove", onPointerMove, true);
-      window.removeEventListener("pointerup", onPointerUp, true);
-      window.removeEventListener("pointercancel", onPointerUp, true);
+      board.removeEventListener("mousedown", onMouseDown, true);
+      document.removeEventListener("mousemove", onMouseMove, true);
+      document.removeEventListener("mouseup", onMouseUp, true);
+
+      board.removeEventListener("touchstart", onTouchStart, true);
+      document.removeEventListener("touchmove", onTouchMove, true);
+      document.removeEventListener("touchend", onTouchEnd, true);
+      document.removeEventListener("touchcancel", onTouchEnd, true);
     };
   }, [boardRef, enabled]);
 }
