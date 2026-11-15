@@ -29,6 +29,11 @@ L'intero intervento è stato progettato nel pieno rispetto del codebase original
   - Casella Re sotto scacco con sfumatura radiale e pulsazione d'allerta (`#e04040`).
 - **Badge di Valutazione Mosse**:
   - Badge circolari dinamici (`!!`, `!`, `?`, `??`, `?!`, `!?`) posizionati nell'angolo superiore destro della casella con effetto rimbalzo morbido (*badge-pop*).
+- **Fisica del Pendolo e Cardine Dinamico dei Pezzi (`usePendulumPhysics`)**:
+  - Quando un pezzo viene afferrato con il mouse, il punto di presa relativo viene rilevato e impostato come cardine (*pivot point* / `transform-origin`).
+  - Durante il movimento del cursore, un motore fisico basato su un oscillatore armonico smorzato calcola l'inerzia in tempo reale a 60/120fps: spostando il pezzo a destra, la base arretra a sinistra per inerzia; rallentando o fermando il cursore, il pezzo oscilla avanti e indietro prima di stabilizzarsi verticalmente come un vero pendolo fisico.
+  - Al sollevamento con il mouse il pezzo riceve un leggero ingrandimento tattile (`scale: 1.12`) e una profonda ombra realistica (`drop-shadow`), simulando il sollevamento tridimensionale dal piano della scacchiera.
+  - Può essere attivato o disattivato in qualsiasi momento in **Impostazioni -> Scacchiera -> Fisica del Pendolo per i Pezzi in Presa (Cardine)**.
 
 ### B. Nuovi Asset Grafici e Audio
 Tutti i nuovi asset risiedono in cartelle dedicate e isolate:

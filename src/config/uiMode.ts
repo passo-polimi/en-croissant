@@ -8,3 +8,10 @@ export const uiThemeModeAtom = atomWithStorage<UIThemeMode>(
   undefined,
   { getOnInit: true }
 );
+
+export const piecePendulumPhysicsAtom = atomWithStorage<boolean>(
+  "piece-pendulum-physics",
+  true,
+  undefined,
+  { getOnInit: true }
+);

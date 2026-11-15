@@ -47,6 +47,7 @@ import {
   moveNotationTypeAtom,
   nativeBarAtom,
   pieceAnimationAtom,
+  piecePendulumPhysicsAtom,
   practiceAutoDifficultyAtom,
   previewBoardOnHoverAtom,
   flipBoardAfterMoveAtom,
@@ -279,6 +280,15 @@ export default function Page() {
             onChange={(val) => setPieceAnimation(val as "none" | "fast" | "normal" | "slow")}
           />
         ),
+      },
+      {
+        id: "piece-pendulum-physics",
+        category: "board",
+        title: "Fisica del Pendolo per i Pezzi in Presa (Cardine)",
+        description:
+          "Simula la fisica realistica di un pendolo quando muovi i pezzi con il mouse: il pezzo oscilla dinamicamente attorno al punto di cardine in cui è stato afferrato.",
+        keywords: ["pendulum", "physics", "animation", "drag", "cardine", "pezzi", "fisica"],
+        render: () => <SettingsSwitch atom={piecePendulumPhysicsAtom} />,
       },
       {
         id: "snap-arrows",

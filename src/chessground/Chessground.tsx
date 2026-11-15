@@ -4,8 +4,16 @@ import type { Config } from "@lichess-org/chessground/config";
 import { Box } from "@mantine/core";
 import { useAtomValue } from "jotai";
 import { type Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
-import { boardImageAtom, is3dAtom, moveMethodAtom, pieceAnimationAtom } from "@/state/atoms";
+import {
+  boardImageAtom,
+  is3dAtom,
+  moveMethodAtom,
+  pieceAnimationAtom,
+  piecePendulumPhysicsAtom,
+  uiThemeModeAtom,
+} from "@/state/atoms";
 import { syncBoardBounds } from "./syncBoardBounds";
+import { usePendulumPhysics } from "./usePendulumPhysics";
 
 const BOARD_COORDINATE_COLORS: Record<string, { white: string; black: string }> = {
   blue: { white: "#dee3e6", black: "#788a94" },
@@ -81,6 +89,11 @@ export function Chessground({ ref, ...props }: ChessgroundProps) {
   const moveMethod = useAtomValue(moveMethodAtom);
   const is3d = useAtomValue(is3dAtom);
   const animationSpeed = useAtomValue(pieceAnimationAtom);
+  const uiThemeMode = useAtomValue(uiThemeModeAtom);
+  const pendulumPhysics = useAtomValue(piecePendulumPhysicsAtom);
+  const isPhysicsEnabled = uiThemeMode === "enhanced" && pendulumPhysics && !is3d;
+
+  usePendulumPhysics(boardRef, isPhysicsEnabled);
 
   useImperativeHandle(
     ref,
