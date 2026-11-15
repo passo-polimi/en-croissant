@@ -1,0 +1,264 @@
+import React from "react";
+import {
+  Badge,
+  Button,
+  Card,
+  Divider,
+  Grid,
+  Group,
+  Modal,
+  Paper,
+  Progress,
+  RingProgress,
+  SimpleGrid,
+  Stack,
+  Text,
+  ThemeIcon,
+} from "@mantine/core";
+import {
+  IconAnalyze,
+  IconAward,
+  IconChartBar,
+  IconRotateClockwise,
+  IconZoomCheck,
+} from "@tabler/icons-react";
+import type { CoachPersona, Mood } from "../personas/types";
+import type { MoveClassification } from "../analyst/classifyMove";
+import type { ExplanationResult } from "../analyst/explain";
+import { CoachAvatar } from "./CoachAvatar";
+
+export interface KeyMoment {
+  moveNumber: number;
+  san: string;
+  color: "white" | "black";
+  classification: MoveClassification;
+  explanation: ExplanationResult;
+}
+
+export interface CoachSummaryProps {
+  opened: boolean;
+  onClose: () => void;
+  coach: CoachPersona;
+  resultTitle: string; // e.g. "Vittoria del Bianco", "Scacco Matto", "Patta"
+  finalRemarks: string;
+  mood?: Mood;
+  userAccuracy: number;
+  coachAccuracy: number;
+  classificationsCount: Record<MoveClassification, number>;
+  keyMoments?: KeyMoment[];
+  onAnalyzeGame: () => void;
+  onNewGame: () => void;
+}
+
+export const CoachSummary: React.FC<CoachSummaryProps> = ({
+  opened,
+  onClose,
+  coach,
+  resultTitle,
+  finalRemarks,
+  mood = "proud",
+  userAccuracy,
+  coachAccuracy,
+  classificationsCount,
+  keyMoments = [],
+  onAnalyzeGame,
+  onNewGame,
+}) => {
+  const getBadgeColor = (cls: MoveClassification) => {
+    switch (cls) {
+      case "brilliant":
+        return "cyan";
+      case "best":
+        return "green";
+      case "excellent":
+        return "teal";
+      case "good":
+        return "blue";
+      case "book":
+        return "yellow";
+      case "inaccuracy":
+        return "orange";
+      case "mistake":
+        return "grape";
+      case "blunder":
+        return "red";
+      default:
+        return "gray";
+    }
+  };
+
+  return (
+    <Modal
+      opened={opened}
+      onClose={onClose}
+      title={
+        <Group gap="xs">
+          <IconAward size={20} color="var(--mantine-color-yellow-6)" />
+          <Text fw={700} size="lg">
+            Riepilogo Partita con il Coach
+          </Text>
+        </Group>
+      }
+      size="lg"
+      radius="md"
+    >
+      <Stack gap="md">
+        {/* Header: Coach Remarks & Result */}
+        <Paper withBorder p="md" radius="md">
+          <Group gap="md" align="flex-start" wrap="nowrap">
+            <CoachAvatar
+              coachId={coach.id}
+              mood={mood}
+              size={64}
+              accentColor={coach.accent}
+            />
+            <Stack gap={4} style={{ minWidth: 0 }}>
+              <Text fw={700} size="md">
+                {resultTitle}
+              </Text>
+              <Text size="sm" c="dimmed">
+                {coach.displayName} dice:
+              </Text>
+              <Text size="sm" style={{ fontStyle: "italic", lineHeight: 1.45 }}>
+                "{finalRemarks}"
+              </Text>
+            </Stack>
+          </Group>
+        </Paper>
+
+        {/* Accuracies comparison */}
+        <SimpleGrid cols={2} spacing="md">
+          <Card withBorder radius="md" p="sm" style={{ textAlign: "center" }}>
+            <Text size="xs" c="dimmed" fw={600} mb="xs">
+              PRECISIONE GIOCATORE
+            </Text>
+            <RingProgress
+              size={90}
+              roundCaps
+              thickness={8}
+              sections={[{ value: userAccuracy, color: "blue" }]}
+              label={
+                <Text fw={700} ta="center" size="sm">
+                  {userAccuracy}%
+                </Text>
+              }
+              style={{ margin: "0 auto" }}
+            />
+          </Card>
+
+          <Card withBorder radius="md" p="sm" style={{ textAlign: "center" }}>
+            <Text size="xs" c="dimmed" fw={600} mb="xs">
+              PRECISIONE COACH
+            </Text>
+            <RingProgress
+              size={90}
+              roundCaps
+              thickness={8}
+              sections={[{ value: coachAccuracy, color: "teal" }]}
+              label={
+                <Text fw={700} ta="center" size="sm">
+                  {coachAccuracy}%
+                </Text>
+              }
+              style={{ margin: "0 auto" }}
+            />
+          </Card>
+        </SimpleGrid>
+
+        {/* Move Breakdown */}
+        <div>
+          <Text fw={600} size="sm" mb="xs">
+            Ripartizione delle Mosse
+          </Text>
+          <Group gap="xs" wrap="wrap">
+            {(
+              [
+                "brilliant",
+                "best",
+                "excellent",
+                "good",
+                "book",
+                "inaccuracy",
+                "mistake",
+                "blunder",
+              ] as MoveClassification[]
+            ).map((cls) => {
+              const count = classificationsCount[cls] ?? 0;
+              return (
+                <Badge
+                  key={cls}
+                  size="md"
+                  color={getBadgeColor(cls)}
+                  variant={count > 0 ? "light" : "outline"}
+                >
+                  {cls.toUpperCase()}: {count}
+                </Badge>
+              );
+            })}
+          </Group>
+        </div>
+
+        {/* Key Moments */}
+        {keyMoments.length > 0 && (
+          <div>
+            <Text fw={600} size="sm" mb="xs">
+              Momenti Chiave
+            </Text>
+            <Stack gap="xs">
+              {keyMoments.slice(0, 3).map((km, idx) => (
+                <Paper key={idx} withBorder p="xs" radius="sm">
+                  <Group justify="space-between" mb={4}>
+                    <Group gap="xs">
+                      <Badge size="xs" color={getBadgeColor(km.classification)}>
+                        {km.classification.toUpperCase()}
+                      </Badge>
+                      <Text size="xs" fw={700}>
+                        {km.moveNumber}. {km.san}
+                      </Text>
+                    </Group>
+                  </Group>
+                  <Text size="xs" c="dimmed">
+                    {km.explanation.message.it}
+                  </Text>
+                </Paper>
+              ))}
+            </Stack>
+          </div>
+        )}
+
+        <Divider />
+
+        {/* Action Buttons */}
+        <Group justify="space-between">
+          <Button
+            variant="light"
+            color="blue"
+            leftSection={<IconZoomCheck size={18} />}
+            onClick={() => {
+              onClose();
+              onAnalyzeGame();
+            }}
+          >
+            Analizza Partita
+          </Button>
+
+          <Group gap="xs">
+            <Button variant="default" onClick={onClose}>
+              Chiudi
+            </Button>
+            <Button
+              color="green"
+              leftSection={<IconRotateClockwise size={18} />}
+              onClick={() => {
+                onClose();
+                onNewGame();
+              }}
+            >
+              Nuova Partita
+            </Button>
+          </Group>
+        </Group>
+      </Stack>
+    </Modal>
+  );
+};
