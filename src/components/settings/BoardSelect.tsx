@@ -14,6 +14,9 @@ import { useTranslation } from "react-i18next";
 import { boardImageAtom, is3dAtom } from "@/state/atoms";
 
 const boardImages2d: string[] = [
+  "tournament-green.svg",
+  "classic-wood.svg",
+  "slate-modern.svg",
   "blue.png",
   "blue2.jpg",
   "blue3.jpg",

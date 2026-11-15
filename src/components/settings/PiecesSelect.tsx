@@ -20,6 +20,7 @@ type Item = {
 };
 
 const pieceSets2d: Item[] = [
+  { label: "Neo Modern (Chess.com)", value: "neo-modern" },
   { label: "Alpha", value: "alpha" },
   { label: "Anarcandy", value: "anarcandy" },
   { label: "California", value: "california" },

@@ -33,6 +33,7 @@ import { formatBytes } from "@/utils/format";
 import { unwrap } from "@/utils/unwrap";
 import ProgressButton from "../common/ProgressButton";
 import EngineForm from "./EngineForm";
+import HumanBotEnginesTab from "./HumanBotEnginesTab";
 
 function AddEngine({
   opened,
@@ -84,6 +85,7 @@ function AddEngine({
           <Tabs.Tab value="download">{t("Common.Download")}</Tabs.Tab>
           <Tabs.Tab value="cloud">{t("Engines.Add.Cloud")}</Tabs.Tab>
           <Tabs.Tab value="local">{t("Common.Local")}</Tabs.Tab>
+          <Tabs.Tab value="human-bots">{t("Engines.Add.HumanBots", "Motori Umani & Bot")}</Tabs.Tab>
         </Tabs.List>
         <Tabs.Panel value="download" pt="xs">
           {isLoading && (
@@ -145,6 +147,9 @@ function AddEngine({
               setOpened(false);
             }}
           />
+        </Tabs.Panel>
+        <Tabs.Panel value="human-bots" pt="xs">
+          <HumanBotEnginesTab />
         </Tabs.Panel>
       </Tabs>
     </Modal>

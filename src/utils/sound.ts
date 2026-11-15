@@ -93,3 +93,46 @@ export function playSound(capture: boolean, check: boolean) {
             });
     }
 }
+
+export function playCustomSound(soundType: "Move" | "Capture" | "Check" | "Castle" | "Promote" | "GameStart" | "GameEnd") {
+    const store = getDefaultStore();
+    const collection = store.get(soundCollectionAtom);
+    const volume = store.get(soundVolumeAtom);
+
+    const cacheKey = `${collection}/${soundType}`;
+
+    const playWithUrl = (url: string) => {
+        const player = audioPool[poolIndex];
+        poolIndex = (poolIndex + 1) % POOL_SIZE;
+
+        player.src = url;
+        player.volume = volume;
+        player.play().catch((e) => console.error("Audio playback error:", e));
+    };
+
+    if (isLinux()) {
+        getSoundServerPort()
+            .then((port) => {
+                const url = `http://127.0.0.1:${port}/${collection}/${soundType}.mp3`;
+                playWithUrl(url);
+            })
+            .catch(() => {});
+    } else {
+        const path = `sound/${collection}/${soundType}.mp3`;
+
+        if (soundUrlCache.has(cacheKey)) {
+            playWithUrl(soundUrlCache.get(cacheKey)!);
+            return;
+        }
+        resolveResource(path)
+            .then((filePath) => {
+                const assetUrl = convertFileSrc(filePath);
+                soundUrlCache.set(cacheKey, assetUrl);
+                playWithUrl(assetUrl);
+            })
+            .catch(() => {
+                // fallback to public folder if resolveResource fails
+                playWithUrl(`/sounds/modern-pack/${soundType}.mp3`);
+            });
+    }
+}

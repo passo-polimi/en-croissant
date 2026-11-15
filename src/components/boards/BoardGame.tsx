@@ -68,6 +68,7 @@ import Board from "./Board";
 import BoardControls from "./BoardControls";
 import EditingCard from "./EditingCard";
 import { OpponentForm, type OpponentSettings } from "./OpponentForm";
+import CoachBubble from "../coach/CoachBubble";
 
 function gameResultToOutcome(result: GameResult): Outcome {
   if (result.type === "whiteWins") return "1-0";
@@ -232,13 +233,17 @@ function BoardGame() {
     );
   }
 
-  const [pos, error] = useMemo(() => {
+  const lastNode = useMemo(() => {
     let node = root;
     while (node.children.length > 0) {
       node = node.children[0];
     }
-    return positionFromFen(node.fen);
+    return node;
   }, [root]);
+
+  const [pos, error] = useMemo(() => {
+    return positionFromFen(lastNode.fen);
+  }, [lastNode]);
 
   useEffect(() => {
     if (gameState !== "playing" || !isHumanVsHuman || !autoFlipBoard || !pos) return;
@@ -644,6 +649,7 @@ function BoardGame() {
                 <Stack h="100%" gap={0}>
                   <ScrollArea style={{ flex: 1 }} offsetScrollbars>
                     <Stack>
+                      <CoachBubble gameStatus="settingUp" />
                       <Group>
                         <Text flex={1} ta="center" fz="lg" fw="bold">
                           {match(inputColor)
@@ -744,6 +750,28 @@ function BoardGame() {
               )}
               {(gameState === "playing" || gameState === "gameOver") && (
                 <Stack h="100%">
+                  <CoachBubble
+                    annotation={lastNode?.annotations?.[0]}
+                    evalCentipawns={
+                      lastNode?.score?.value?.type === "cp" ? lastNode.score.value.value : null
+                    }
+                    turn={pos?.turn}
+                    isPlayerTurn={inputColor === pos?.turn}
+                    gameStatus={gameState}
+                    winner={
+                      headers.result === "1-0"
+                        ? inputColor === "white"
+                          ? "player"
+                          : "bot"
+                        : headers.result === "0-1"
+                        ? inputColor === "black"
+                          ? "player"
+                          : "bot"
+                        : headers.result === "1/2-1/2"
+                        ? "draw"
+                        : null
+                    }
+                  />
                   <Box flex={1}>
                     <GameInfo headers={headers} />
                   </Box>

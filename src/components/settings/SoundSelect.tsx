@@ -10,6 +10,7 @@ type Item = {
 };
 
 const soundCollections: Item[] = [
+  { label: "Modern Pack (Chess.com)", value: "modern-pack" },
   { label: "Futuristic", value: "futuristic" },
   { label: "Lisp", value: "lisp" },
   { label: "NES", value: "nes" },

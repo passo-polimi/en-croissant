@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <defs>
+    <linearGradient id="bg-marco" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF7675" />
+      <stop offset="100%" stop-color="#FAB1A0" />
+    </linearGradient>
+  </defs>
+  <circle cx="60" cy="60" r="56" fill="url(#bg-marco)" stroke="#FFFFFF" stroke-width="4"/>
+  <!-- Body/Jacket -->
+  <path d="M30 110 C32 88 45 80 60 80 C75 80 88 88 90 110 Z" fill="#2D3436"/>
+  <path d="M52 82 L60 96 L68 82 Z" fill="#E17055"/>
+  <!-- Neck -->
+  <rect x="53" y="68" width="14" height="16" fill="#F8C291" rx="3"/>
+  <!-- Head -->
+  <ellipse cx="60" cy="54" rx="19" ry="22" fill="#FAD390"/>
+  <!-- Hair (spiky / aggressive) -->
+  <path d="M38 44 C36 32 42 22 52 20 C56 16 64 16 68 20 C78 22 84 32 82 44 C76 34 68 32 60 33 C52 32 44 34 38 44 Z" fill="#2C3A47"/>
+  <path d="M48 20 L52 14 L56 21 L62 13 L66 21 Z" fill="#2C3A47"/>
+  <!-- Eyebrows (focused) -->
+  <path d="M49 48 L56 50" stroke="#2C3A47" stroke-width="2" stroke-linecap="round"/>
+  <path d="M71 48 L64 50" stroke="#2C3A47" stroke-width="2" stroke-linecap="round"/>
+  <!-- Eyes -->
+  <circle cx="52" cy="53" r="2.5" fill="#2D3436"/>
+  <circle cx="68" cy="53" r="2.5" fill="#2D3436"/>
+  <!-- Confident Smirk -->
+  <path d="M55 64 Q62 67 67 63" fill="none" stroke="#B33939" stroke-width="2" stroke-linecap="round"/>
+</svg>

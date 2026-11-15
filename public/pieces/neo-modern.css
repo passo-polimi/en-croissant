@@ -1,0 +1,13 @@
+.pawn.white, .white.pawn { background-image: url('/pieces/neo-modern/wP.svg'); }
+.knight.white, .white.knight { background-image: url('/pieces/neo-modern/wN.svg'); }
+.bishop.white, .white.bishop { background-image: url('/pieces/neo-modern/wB.svg'); }
+.rook.white, .white.rook { background-image: url('/pieces/neo-modern/wR.svg'); }
+.queen.white, .white.queen { background-image: url('/pieces/neo-modern/wQ.svg'); }
+.king.white, .white.king { background-image: url('/pieces/neo-modern/wK.svg'); }
+
+.pawn.black, .black.pawn { background-image: url('/pieces/neo-modern/bP.svg'); }
+.knight.black, .black.knight { background-image: url('/pieces/neo-modern/bN.svg'); }
+.bishop.black, .black.bishop { background-image: url('/pieces/neo-modern/bB.svg'); }
+.rook.black, .black.rook { background-image: url('/pieces/neo-modern/bR.svg'); }
+.queen.black, .black.queen { background-image: url('/pieces/neo-modern/bQ.svg'); }
+.king.black, .black.king { background-image: url('/pieces/neo-modern/bK.svg'); }

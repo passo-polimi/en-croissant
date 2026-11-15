@@ -35,6 +35,9 @@ const BOARD_COORDINATE_COLORS: Record<string, { white: string; black: string }> 
   ic: { white: "#ececec", black: "#c1c18e" },
   horsey: { white: "#f0d9b5", black: "#946f51" },
   gray: { white: "#e9ecef", black: "#868e96" },
+  "tournament-green": { white: "#EBECD0", black: "#739552" },
+  "classic-wood": { white: "#E4C9A8", black: "#9E6E45" },
+  "slate-modern": { white: "#D2D6DC", black: "#5B6770" },
 };
 
 function getBoardCoordinateColors(boardImage: string): {

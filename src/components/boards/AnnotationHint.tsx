@@ -1,8 +1,21 @@
 import { Box } from "@mantine/core";
 import type { Color, Square } from "chessops";
+import { useAtomValue } from "jotai";
 import type { ReactNode } from "react";
+import { uiThemeModeAtom } from "@/config/uiMode";
 import { ANNOTATION_INFO, type Annotation } from "@/utils/annotation";
 import { squareToCoordinates } from "@/utils/chessops";
+
+const ENHANCED_BADGE_COLORS: Partial<Record<Annotation, string>> = {
+  "!!": "#26C2A3", // Brilliant
+  "!": "#81B64C",  // Great
+  "!?": "#A358DF", // Interesting
+  "?!": "#E69E19", // Inaccuracy
+  "?": "#FA8C38",  // Mistake
+  "??": "#FA412D", // Blunder
+  "⊗": "#E03B3B",  // Miss
+  "□": "#4B88E5",  // Only move
+};
 
 export default function AnnotationHint({
   square,
@@ -15,6 +28,13 @@ export default function AnnotationHint({
 }) {
   const { file, rank } = squareToCoordinates(square, orientation);
   const color = ANNOTATION_INFO[annotation]?.color || "gray";
+  const uiThemeMode = useAtomValue(uiThemeModeAtom);
+  const isEnhanced = uiThemeMode === "enhanced";
+
+  const badgeColor =
+    isEnhanced && ENHANCED_BADGE_COLORS[annotation]
+      ? ENHANCED_BADGE_COLORS[annotation]
+      : color;
 
   return (
     <Box
@@ -24,31 +44,40 @@ export default function AnnotationHint({
         height: "12.5%",
         left: `${(file - 1) * 12.5}%`,
         bottom: `${(rank - 1) * 12.5}%`,
+        pointerEvents: "none",
       }}
     >
       <Box pl="90%">
         {
           <Box
+            className={isEnhanced ? "chess-annotation-badge" : undefined}
             style={{
               transform: "translateY(-40%) translateX(-50%)",
               zIndex: 100,
-              filter: "url(#shadow)",
+              filter: isEnhanced
+                ? "drop-shadow(0 2px 5px rgba(0,0,0,0.45))"
+                : "url(#shadow)",
               overflow: "initial",
               borderRadius: "50%",
+              backgroundColor: badgeColor,
             }}
             w="45%"
             h="45%"
             pos="absolute"
-            bg={color}
             variant="filled"
           >
-            <svg viewBox="0 0 100 100">
+            <svg
+              viewBox="0 0 100 100"
+              style={{ width: "100%", height: "100%", display: "block" }}
+            >
               <title>{annotation}</title>
-              <defs>
-                <filter id="shadow">
-                  <feDropShadow dx="0" dy="1" floodOpacity="0.3" stdDeviation="0" />
-                </filter>
-              </defs>
+              {!isEnhanced && (
+                <defs>
+                  <filter id="shadow">
+                    <feDropShadow dx="0" dy="1" floodOpacity="0.3" stdDeviation="0" />
+                  </filter>
+                </defs>
+              )}
               <g>{glyphToSvg[annotation]}</g>
             </svg>
           </Box>

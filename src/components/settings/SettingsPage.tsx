@@ -76,6 +76,7 @@ import classes from "./SettingsPage.module.css";
 import SettingsSwitch from "./SettingsSwitch";
 import SoundSelect from "./SoundSelect";
 import ThemeButton from "./ThemeButton";
+import UiModeToggle from "./UiModeToggle";
 import VolumeSlider from "./VolumeSlider";
 
 type SettingCategory =
@@ -430,6 +431,14 @@ export default function Page() {
         render: () => <SettingsSwitch atom={forcedEnPassantAtom} />,
       },
       // Appearance settings
+      {
+        id: "ui-theme-mode",
+        category: "appearance",
+        title: "Modalità Interfaccia: Base / Avanzata (Restyling)",
+        description: "Seleziona 'Avanzata' per l'interfaccia moderna in stile Chess.com (palette scura #262421/#302E2B, accenti verdi #81B64C, bordi arrotondati e micro-animazioni).",
+        keywords: ["theme", "chesscom", "enhanced", "restyling", "modern", "interfaccia"],
+        render: () => <UiModeToggle />,
+      },
       {
         id: "theme",
         category: "appearance",

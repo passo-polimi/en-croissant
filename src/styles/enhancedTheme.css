@@ -1,0 +1,243 @@
+/* ==========================================================================
+   Chess.com Inspired Enhanced Theme (Modalità Avanzata)
+   Attivo ESCLUSIVAMENTE quando html[data-ui-theme="enhanced"]
+   ========================================================================== */
+
+/* 1. Palette di sfondo globale e layout */
+html[data-ui-theme="enhanced"] {
+  --chess-bg-canvas: #262421;
+  --chess-bg-surface: #302e2b;
+  --chess-bg-surface-elevated: #3b3834;
+  --chess-bg-surface-hover: #45423b;
+  --chess-border: #403d37;
+  --chess-border-subtle: #363430;
+  --chess-green: #81b64c;
+  --chess-green-hover: #74a643;
+  --chess-green-active: #629037;
+  --chess-green-subtle: rgba(129, 182, 76, 0.15);
+  --chess-text-primary: #ffffff;
+  --chess-text-secondary: #c3c2c0;
+  --chess-text-muted: #9e9c98;
+  --chess-radius-sm: 8px;
+  --chess-radius-md: 12px;
+  --chess-radius-lg: 16px;
+  --chess-shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.25);
+  --chess-shadow-md: 0 4px 18px rgba(0, 0, 0, 0.32);
+  --chess-shadow-lg: 0 8px 30px rgba(0, 0, 0, 0.45);
+}
+
+html[data-ui-theme="enhanced"] body {
+  background-color: var(--chess-bg-canvas) !important;
+  color: var(--chess-text-primary);
+}
+
+/* 2. Container e card Mantine */
+html[data-ui-theme="enhanced"] .mantine-Paper-root {
+  background-color: var(--chess-bg-surface);
+  border-radius: var(--chess-radius-md);
+  border-color: var(--chess-border-subtle);
+  box-shadow: var(--chess-shadow-sm);
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+html[data-ui-theme="enhanced"] .mantine-AppShell-root,
+html[data-ui-theme="enhanced"] .mantine-AppShell-main {
+  background-color: var(--chess-bg-canvas) !important;
+}
+
+/* 3. Sidebar sinistra e TopBar */
+html[data-ui-theme="enhanced"] .mantine-AppShell-navbar {
+  background-color: #1e1d1a !important;
+  border-right: 1px solid var(--chess-border-subtle) !important;
+}
+
+html[data-ui-theme="enhanced"] .mantine-AppShell-header {
+  background-color: var(--chess-bg-surface) !important;
+  border-bottom: 1px solid var(--chess-border-subtle) !important;
+}
+
+/* 4. Pulsanti */
+html[data-ui-theme="enhanced"] .mantine-Button-root {
+  border-radius: var(--chess-radius-sm);
+  font-weight: 600;
+  transition: all 0.15s cubic-bezier(0.2, 0, 0, 1);
+}
+
+html[data-ui-theme="enhanced"] .mantine-Button-root[data-variant="filled"] {
+  background-color: var(--chess-green) !important;
+  color: #ffffff !important;
+}
+
+html[data-ui-theme="enhanced"] .mantine-Button-root[data-variant="filled"]:hover {
+  background-color: var(--chess-green-hover) !important;
+  transform: translateY(-1px);
+}
+
+html[data-ui-theme="enhanced"] .mantine-Button-root[data-variant="light"] {
+  background-color: var(--chess-green-subtle) !important;
+  color: #a3d374 !important;
+}
+
+html[data-ui-theme="enhanced"] .mantine-Button-root[data-variant="light"]:hover {
+  background-color: rgba(129, 182, 76, 0.25) !important;
+}
+
+/* 5. Input e Form */
+html[data-ui-theme="enhanced"] .mantine-Input-input,
+html[data-ui-theme="enhanced"] .mantine-TextInput-input,
+html[data-ui-theme="enhanced"] .mantine-Select-input,
+html[data-ui-theme="enhanced"] .mantine-Textarea-input {
+  background-color: var(--chess-bg-surface-elevated) !important;
+  border: 1px solid var(--chess-border) !important;
+  border-radius: var(--chess-radius-sm) !important;
+  color: var(--chess-text-primary) !important;
+}
+
+html[data-ui-theme="enhanced"] .mantine-Input-input:focus,
+html[data-ui-theme="enhanced"] .mantine-TextInput-input:focus,
+html[data-ui-theme="enhanced"] .mantine-Select-input:focus {
+  border-color: var(--chess-green) !important;
+}
+
+/* 6. Tabs e Mosaic */
+html[data-ui-theme="enhanced"] .mantine-Tabs-tab {
+  border-radius: var(--chess-radius-sm);
+  font-weight: 600;
+}
+
+html[data-ui-theme="enhanced"] .mantine-Tabs-tab[data-active="true"] {
+  background-color: var(--chess-bg-surface-elevated);
+  border-bottom-color: var(--chess-green);
+  color: #ffffff;
+}
+
+/* 7. Scacchiera: angoli arrotondati, ombra morbida ed eleganza */
+html[data-ui-theme="enhanced"] .cg-wrap {
+  border-radius: var(--chess-radius-sm);
+  box-shadow: var(--chess-shadow-lg);
+  overflow: hidden;
+}
+
+html[data-ui-theme="enhanced"] cg-board {
+  border-radius: var(--chess-radius-sm);
+}
+
+/* 8. Micro-animazioni pezzi fluida */
+html[data-ui-theme="enhanced"] .cg-wrap piece:not(.dragging) {
+  transition: transform 0.16s cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+
+/* 9. Ultima mossa: evidenziazione morbida stile Chess.com (giallo-verde trasparente) */
+html[data-ui-theme="enhanced"] cg-board square.last-move {
+  background-color: rgba(245, 246, 130, 0.42) !important;
+}
+
+/* 10. Re sotto scacco con pulsazione morbida */
+html[data-ui-theme="enhanced"] cg-board square.check {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(235, 68, 68, 0.95) 0%,
+    rgba(215, 45, 45, 0.75) 45%,
+    rgba(180, 20, 20, 0) 80%
+  ) !important;
+  animation: chesscom-check-pulse 1.3s infinite ease-in-out;
+}
+
+@keyframes chesscom-check-pulse {
+  0%, 100% {
+    opacity: 0.95;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.65;
+    transform: scale(0.98);
+  }
+}
+
+/* 11. Casella selezionata e destinazioni mossa */
+html[data-ui-theme="enhanced"] cg-board square.selected {
+  background-color: rgba(129, 182, 76, 0.45) !important;
+}
+
+html[data-ui-theme="enhanced"] cg-board square.move-dest {
+  background: radial-gradient(rgba(0, 0, 0, 0.35) 24%, transparent calc(24% + 1px)) !important;
+}
+
+html[data-ui-theme="enhanced"] cg-board square.move-dest:hover {
+  background: rgba(129, 182, 76, 0.5) !important;
+  border-radius: 50%;
+}
+
+html[data-ui-theme="enhanced"] cg-board square.oc.move-dest {
+  background: none !important;
+  border: 5px solid rgba(0, 0, 0, 0.35) !important;
+  border-radius: 50% !important;
+}
+
+html[data-ui-theme="enhanced"] cg-board square.oc.move-dest:hover {
+  background: rgba(129, 182, 76, 0.45) !important;
+}
+
+/* 12. Badge di valutazione mossa (!!, !, ?, ??) stile Chess.com */
+html[data-ui-theme="enhanced"] .chess-annotation-badge {
+  animation: chess-badge-pop 0.28s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+  border: 2px solid #ffffff;
+}
+
+@keyframes chess-badge-pop {
+  0% {
+    transform: translateY(-40%) translateX(-50%) scale(0.2);
+    opacity: 0;
+  }
+  75% {
+    transform: translateY(-40%) translateX(-50%) scale(1.15);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-40%) translateX(-50%) scale(1);
+    opacity: 1;
+  }
+}
+
+/* 13. Scrollbar moderne scure */
+html[data-ui-theme="enhanced"] ::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+html[data-ui-theme="enhanced"] ::-webkit-scrollbar-track {
+  background: var(--chess-bg-canvas);
+}
+
+html[data-ui-theme="enhanced"] ::-webkit-scrollbar-thumb {
+  background: var(--chess-border);
+  border-radius: 4px;
+}
+
+html[data-ui-theme="enhanced"] ::-webkit-scrollbar-thumb:hover {
+  background: var(--chess-text-muted);
+}
+
+/* 14. Sidebar moderna con indicatore pill */
+html[data-ui-theme="enhanced"] .mantine-AppShell-navbar a {
+  border-radius: 10px;
+  margin: 4px 6px;
+  width: 2.75rem;
+  height: 2.75rem;
+  transition: all 0.15s ease;
+  border-left: none !important;
+  border-right: none !important;
+}
+
+html[data-ui-theme="enhanced"] .mantine-AppShell-navbar a:hover {
+  background-color: var(--chess-bg-surface-elevated) !important;
+  color: #ffffff !important;
+}
+
+html[data-ui-theme="enhanced"] .mantine-AppShell-navbar a[class*="active"] {
+  background-color: rgba(129, 182, 76, 0.18) !important;
+  color: var(--chess-green) !important;
+  box-shadow: inset 3px 0 0 var(--chess-green);
+}
+

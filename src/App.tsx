@@ -51,6 +51,8 @@ import "mantine-contextmenu/styles.css";
 import "mantine-datatable/styles.css";
 
 import "@/styles/global.css";
+import "@/styles/enhancedTheme.css";
+import { uiThemeModeAtom } from "./config/uiMode";
 
 import { commands } from "./bindings";
 import { handleDeepLink, openCommandLineFile } from "./utils/launch";
@@ -229,9 +231,14 @@ export default function App() {
   const fontSize = useAtomValue(fontSizeAtom);
   const spellCheck = useAtomValue(spellCheckAtom);
   const is3d = useAtomValue(is3dAtom);
+  const uiThemeMode = useAtomValue(uiThemeModeAtom);
   const setDatabaseConversionState = useSetAtom(databaseConversionStateAtom);
 
   useAppStartup();
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-ui-theme", uiThemeMode);
+  }, [uiThemeMode]);
 
   useEffect(() => {
     document.documentElement.style.fontSize = `${fontSize}%`;
@@ -258,23 +265,52 @@ export default function App() {
     };
   }, [setDatabaseConversionState]);
 
+  const isEnhanced = uiThemeMode === "enhanced";
+
   const theme = createTheme({
-    defaultRadius: "sm",
-    primaryColor,
-    colors: {
-      dark: [
-        "#C1C2C5",
-        "#A6A7AB",
-        "#909296",
-        "#5c5f66",
-        "#373A40",
-        "#2C2E33",
-        "#25262b",
-        "#1A1B1E",
-        "#141517",
-        "#101113",
-      ],
-    },
+    defaultRadius: isEnhanced ? "md" : "sm",
+    primaryColor: isEnhanced ? "chessGreen" : primaryColor,
+    colors: isEnhanced
+      ? {
+          dark: [
+            "#FFFFFF",
+            "#E5E5E5",
+            "#C3C2C0",
+            "#9E9C98",
+            "#48443E",
+            "#383531",
+            "#302E2B",
+            "#262421",
+            "#1E1D1A",
+            "#151413",
+          ],
+          chessGreen: [
+            "#EBF5E1",
+            "#D7ECC3",
+            "#BEE09D",
+            "#A3D374",
+            "#8FC959",
+            "#81B64C",
+            "#74A643",
+            "#629037",
+            "#51772E",
+            "#3E5D22",
+          ],
+        }
+      : {
+          dark: [
+            "#C1C2C5",
+            "#A6A7AB",
+            "#909296",
+            "#5c5f66",
+            "#373A40",
+            "#2C2E33",
+            "#25262b",
+            "#1A1B1E",
+            "#141517",
+            "#101113",
+          ],
+        },
     components: {
       ActionIcon: ActionIcon.extend({
         defaultProps: {

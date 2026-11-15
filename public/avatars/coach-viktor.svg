@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <defs>
+    <linearGradient id="bg-coach" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#81B64C" />
+      <stop offset="100%" stop-color="#A3D374" />
+    </linearGradient>
+  </defs>
+  <circle cx="60" cy="60" r="56" fill="url(#bg-coach)" stroke="#FFFFFF" stroke-width="4"/>
+  <!-- Body / Tracksuit with green accent -->
+  <path d="M28 110 C30 88 44 80 60 80 C76 80 90 88 92 110 Z" fill="#262421"/>
+  <path d="M56 80 L60 92 L64 80 Z" fill="#81B64C"/>
+  <!-- Whistle cord -->
+  <path d="M50 82 Q60 98 70 82" fill="none" stroke="#F1C40F" stroke-width="1.5"/>
+  <circle cx="60" cy="94" r="3" fill="#F1C40F"/>
+  <!-- Neck -->
+  <rect x="52" y="68" width="16" height="15" fill="#E0A96D" rx="3"/>
+  <!-- Face -->
+  <ellipse cx="60" cy="52" rx="20" ry="23" fill="#F0C28A"/>
+  <!-- Coach Cap -->
+  <path d="M38 42 C38 28 50 24 60 24 C70 24 82 28 82 42 Z" fill="#302E2B"/>
+  <path d="M34 42 Q60 38 86 42 Q60 46 34 42 Z" fill="#81B64C"/>
+  <!-- Cap logo (little chess crown) -->
+  <path d="M56 34 L58 38 L60 33 L62 38 L64 34 L63 39 L57 39 Z" fill="#FFFFFF"/>
+  <!-- Eyes with friendly crow's feet -->
+  <circle cx="51" cy="51" r="2.5" fill="#2D3436"/>
+  <circle cx="69" cy="51" r="2.5" fill="#2D3436"/>
+  <path d="M44 50 L47 51" stroke="#BD8B56" stroke-width="1"/>
+  <path d="M76 50 L73 51" stroke="#BD8B56" stroke-width="1"/>
+  <!-- Warm Coach Smile -->
+  <path d="M52 62 Q60 69 68 62" fill="none" stroke="#A94827" stroke-width="2.5" stroke-linecap="round"/>
+</svg>

@@ -45,6 +45,7 @@ import Board from "./Board";
 import BoardControls from "./BoardControls";
 import EditingCard from "./EditingCard";
 import EvalListener from "./EvalListener";
+import CoachBubble from "../coach/CoachBubble";
 
 function BoardAnalysis() {
   const { t } = useTranslation();
@@ -68,6 +69,7 @@ function BoardAnalysis() {
   const store = useContext(TreeStateContext)!;
 
   const dirty = useStore(store, (s) => s.dirty);
+  const node = useStore(store, (s) => s.currentNode());
 
   const reset = useStore(store, (s) => s.reset);
   const clearShapes = useStore(store, (s) => s.clearShapes);
@@ -223,9 +225,18 @@ function BoardAnalysis() {
           withBorder
           style={{
             height: "100%",
+            display: "flex",
+            flexDirection: "column",
           }}
           pos="relative"
         >
+          <CoachBubble
+            annotation={node?.annotations?.[0]}
+            evalCentipawns={
+              node?.score?.value?.type === "cp" ? node.score.value.value : null
+            }
+            turn={node?.fen ? (node.fen.split(" ")[1] as "white" | "black") : "white"}
+          />
           <Tabs
             w="100%"
             h="100%"
