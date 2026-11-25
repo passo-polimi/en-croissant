@@ -280,15 +280,35 @@ export function getEvaluationExplanation(annotation: string): { label: string; e
         label: "Brillante (!!)",
         explanation: "Hai trovato un sacrificio o una risorsa geniale di altissimo impatto strategico!",
       };
+    case "★":
+      return {
+        label: "Mossa Migliore (★)",
+        explanation: "La scelta più precisa trovata dal motore in questa posizione.",
+      };
     case "!":
       return {
         label: "Ottima Mossa (!)",
         explanation: "Sviluppo ideale, miglioramento della coordinazione o incremento del vantaggio.",
       };
+    case "✓":
+      return {
+        label: "Mossa Buona (✓)",
+        explanation: "Scelta solida che mantiene l'equilibrio o l'iniziativa.",
+      };
+    case "📖":
+      return {
+        label: "Mossa di Teoria (📖)",
+        explanation: "Mossa teorica nota d'apertura giocata frequentemente ad alti livelli.",
+      };
     case "!?":
       return {
         label: "Interessante (!?)",
         explanation: "Una mossa ambiziosa e complessa che crea problemi pratici all'avversario.",
+      };
+    case "□":
+      return {
+        label: "Mossa Forzata (□)",
+        explanation: "Unica risorsa legale o praticabile per evitare un collasso immediato.",
       };
     case "?!":
       return {

@@ -21,7 +21,14 @@ import {
   IconUserCheck,
 } from "@tabler/icons-react";
 import { useAtom, useAtomValue } from "jotai";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
+import {
+  defaultCommentaryEngine,
+} from "@/coach/commentary/engine";
+import { mergeCoachPersonas } from "@/coach/personas/registry";
+import type { CoachPersona } from "@/coach/personas/types";
+import { coachUserPacksAtom } from "@/coach/state/coach";
+import { CoachAvatar } from "@/coach/ui/CoachAvatar";
 import {
   BOT_PERSONAS,
   type BotPersona,
@@ -45,14 +52,21 @@ interface CoachBubbleProps {
 export default function CoachBubble({
   annotation,
   evalCentipawns,
-  turn,
   isPlayerTurn,
   gameStatus = "playing",
   winner,
 }: CoachBubbleProps) {
   const uiThemeMode = useAtomValue(uiThemeModeAtom);
   const [selectedPersonaId, setSelectedPersonaId] = useAtom(selectedBotPersonaAtom);
+  const userPacks = useAtomValue(coachUserPacksAtom);
   const [minimized, setMinimized] = useState(false);
+
+  const coachPacks = useMemo(() => mergeCoachPersonas(userPacks), [userPacks]);
+
+  const activeCoachPack: CoachPersona | undefined = useMemo(
+    () => coachPacks.find((c) => c.id === selectedPersonaId),
+    [coachPacks, selectedPersonaId]
+  );
 
   const persona: BotPersona = useMemo(() => {
     return getBotPersona(selectedPersonaId);
@@ -64,6 +78,66 @@ export default function CoachBubble({
 
   // Calculate dynamic quote based on game events & evaluations
   const currentDialogue = useMemo(() => {
+    if (activeCoachPack) {
+      if (gameStatus === "gameOver") {
+        const ev =
+          winner === "player"
+            ? "game_win"
+            : winner === "bot"
+              ? "game_loss"
+              : "game_draw";
+        return defaultCommentaryEngine.generate(activeCoachPack, {
+          event: ev,
+          lang: "it",
+          placeholders: { coach: activeCoachPack.displayName },
+        }).text;
+      }
+
+      if (annotation) {
+        const eventMap: Partial<Record<Annotation, Parameters<typeof defaultCommentaryEngine.generate>[1]["event"]>> = {
+          "!!": "move_brilliant",
+          "!": "move_great",
+          "★": "move_best",
+          "✓": "move_good",
+          "📖": "move_book",
+          "!?": "move_good",
+          "□": "move_best",
+          "?!": "move_inaccuracy",
+          "?": "move_mistake",
+          "??": "move_blunder",
+          "⊗": "move_miss",
+        };
+        const ev = eventMap[annotation];
+        if (ev) {
+          return defaultCommentaryEngine.generate(activeCoachPack, {
+            event: ev,
+            lang: "it",
+          }).text;
+        }
+      }
+
+      if (typeof evalCentipawns === "number") {
+        if (evalCentipawns > 350) {
+          return defaultCommentaryEngine.generate(activeCoachPack, {
+            event: isPlayerTurn ? "eval_swing" : "bot_threat",
+            lang: "it",
+          }).text;
+        }
+        if (evalCentipawns < -350) {
+          return defaultCommentaryEngine.generate(activeCoachPack, {
+            event: isPlayerTurn ? "bot_threat" : "eval_swing",
+            lang: "it",
+          }).text;
+        }
+      }
+
+      return defaultCommentaryEngine.generate(activeCoachPack, {
+        event: "game_start",
+        lang: "it",
+        placeholders: { coach: activeCoachPack.displayName },
+      }).text;
+    }
+
     if (gameStatus === "gameOver") {
       if (winner === "player") return getRandomQuote(persona.quotes.loss);
       if (winner === "bot") return getRandomQuote(persona.quotes.win);
@@ -72,7 +146,9 @@ export default function CoachBubble({
 
     if (annotation) {
       if (annotation === "!!") return getRandomQuote(persona.quotes.playerBrilliant);
-      if (annotation === "!" || annotation === "!?") return getRandomQuote(persona.quotes.playerGood);
+      if (annotation === "!" || annotation === "!?" || annotation === "★" || annotation === "✓" || annotation === "📖" || annotation === "□") {
+        return getRandomQuote(persona.quotes.playerGood);
+      }
       if (annotation === "??" || annotation === "⊗") return getRandomQuote(persona.quotes.playerBlunder);
       if (annotation === "?" || annotation === "?!") return getRandomQuote(persona.quotes.playerMistake);
     }
@@ -91,7 +167,7 @@ export default function CoachBubble({
     }
 
     return getRandomQuote(persona.quotes.gameStart);
-  }, [gameStatus, winner, annotation, evalCentipawns, isPlayerTurn, persona]);
+  }, [activeCoachPack, gameStatus, winner, annotation, evalCentipawns, isPlayerTurn, persona]);
 
   const explanation = useMemo(() => {
     if (!annotation) return null;
@@ -130,29 +206,40 @@ export default function CoachBubble({
               style={{ cursor: "pointer", userSelect: "none" }}
               onClick={() => combobox.toggleDropdown()}
             >
-              <Avatar
-                src={persona.avatarUrl}
-                alt={persona.name}
-                radius="xl"
-                size={minimized ? 32 : 44}
-                style={{
-                  border: "2px solid #81B64C",
-                  boxShadow: "0 2px 8px rgba(129, 182, 76, 0.3)",
-                }}
-              />
+              {activeCoachPack ? (
+                <CoachAvatar
+                  coachId={activeCoachPack.id}
+                  avatar={activeCoachPack.avatar}
+                  accentColor={activeCoachPack.accent}
+                  displayName={activeCoachPack.displayName}
+                  size={minimized ? 32 : 44}
+                  mood="happy"
+                />
+              ) : (
+                <Avatar
+                  src={persona.avatarUrl}
+                  alt={persona.name}
+                  radius="xl"
+                  size={minimized ? 32 : 44}
+                  style={{
+                    border: "2px solid #81B64C",
+                    boxShadow: "0 2px 8px rgba(129, 182, 76, 0.3)",
+                  }}
+                />
+              )}
               <div>
                 <Group gap={6} align="center">
                   <Text fw={700} size="sm" c="#FFFFFF">
-                    {persona.name}
+                    {activeCoachPack ? activeCoachPack.displayName : persona.name}
                   </Text>
                   <Badge size="xs" color="gray" variant="filled">
-                    Elo {persona.elo}
+                    Elo {activeCoachPack ? activeCoachPack.elo.default : persona.elo}
                   </Badge>
                   <IconChevronDown size={14} color="#9E9C98" />
                 </Group>
                 {!minimized && (
                   <Text size="xs" c="#81B64C" fw={500}>
-                    {persona.style}
+                    {activeCoachPack ? (activeCoachPack.subtitle ?? "Coach") : persona.style}
                   </Text>
                 )}
               </div>
@@ -166,7 +253,28 @@ export default function CoachBubble({
               zIndex: 1000,
             }}
           >
-            <Combobox.Options>
+            <Combobox.Options mah={280} style={{ overflowY: "auto" }}>
+              {coachPacks.map((c) => (
+                <Combobox.Option value={c.id} key={c.id}>
+                  <Group gap="xs">
+                    <CoachAvatar
+                      coachId={c.id}
+                      avatar={c.avatar}
+                      accentColor={c.accent}
+                      displayName={c.displayName}
+                      size={28}
+                    />
+                    <div>
+                      <Text size="xs" fw={600} c="#FFFFFF">
+                        {c.displayName} ({c.elo.default})
+                      </Text>
+                      <Text size="10px" c="#C3C2C0">
+                        {c.subtitle ?? c.badge ?? "Coach Pack"}
+                      </Text>
+                    </div>
+                  </Group>
+                </Combobox.Option>
+              ))}
               {BOT_PERSONAS.map((b) => (
                 <Combobox.Option value={b.id} key={b.id}>
                   <Group gap="xs">
@@ -243,10 +351,14 @@ export default function CoachBubble({
                   variant="filled"
                   color={
                     annotation === "!!"
-                      ? "teal"
-                      : annotation === "!"
-                      ? "lime"
-                      : annotation === "??"
+                      ? "cyan"
+                      : annotation === "!" || annotation === "★" || annotation === "✓"
+                      ? "green"
+                      : annotation === "📖"
+                      ? "yellow"
+                      : annotation === "□"
+                      ? "blue"
+                      : annotation === "??" || annotation === "⊗"
                       ? "red"
                       : "orange"
                   }

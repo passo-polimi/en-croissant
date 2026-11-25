@@ -166,13 +166,27 @@ export const BoardCoach: React.FC<BoardCoachProps> = ({ tabId }) => {
     return stockfish?.path ?? localEngines[0]?.path ?? "";
   }, [localEngines]);
 
-  const opponentEnginePath = useMemo(() => {
+  const opponentEngine = useMemo(() => {
     if (tabSession?.opponentEngineId) {
       const selected = localEngines.find((e) => e.id === tabSession.opponentEngineId);
-      if (selected) return selected.path;
+      if (selected) return selected;
     }
-    return localEngines[0]?.path ?? "";
+    return localEngines[0];
   }, [localEngines, tabSession?.opponentEngineId]);
+
+  const opponentEnginePath = opponentEngine?.path ?? "";
+  const isNativeHumanEngine = useMemo(() => {
+    const lower = opponentEngine?.name.toLowerCase() ?? "";
+    return lower.includes("maia") || lower.includes("rodent");
+  }, [opponentEngine?.name]);
+
+  // Terminate dedicated coach UCI processes cleanly when the tab unmounts
+  useEffect(() => {
+    return () => {
+      commands.killEngine("coach_opponent", tabId).catch(() => {});
+      commands.killEngine("coach_analyst", tabId).catch(() => {});
+    };
+  }, [tabId]);
 
   // Setup & Summary modal states
   const [setupOpened, setSetupOpened] = useState<boolean>(
@@ -654,6 +668,7 @@ export const BoardCoach: React.FC<BoardCoachProps> = ({ tabId }) => {
     isBotTurn,
     isGameOver: !!gameOverResult,
     botColor,
+    useNativeUciLimit: isNativeHumanEngine,
     onBotMove: (uci) => {
       const parsed = parseUci(uci);
       if (!parsed) return;
