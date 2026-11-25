@@ -82,6 +82,8 @@ export const CoachSummary: React.FC<CoachSummaryProps> = ({
         return "grape";
       case "blunder":
         return "red";
+      case "miss":
+        return "red";
       default:
         return "gray";
     }

@@ -1,5 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { classifyMove, calculateGameAccuracy } from "../classifyMove";
+import {
+  classifyMove,
+  calculateGameAccuracy,
+  detectMaterialSacrifice,
+  scoreToMoverWinProb,
+} from "../classifyMove";
 import { explain } from "../explain";
 import { generateHint } from "../hints";
 
@@ -278,5 +283,48 @@ describe("Phase 3 Gate: 15+ Known FEN Positions for classifyMove & explain", () 
     expect(h3.shapes.length).toBe(1);
     expect(h3.shapes[0].orig).toBe("g1");
     expect(h3.shapes[0].dest).toBe("f3"); // Full arrow!
+  });
+
+  // 17. Great move (only winning move with >=10% gap vs 2nd best)
+  it("Position 17: Great move detection when only one move keeps advantage", () => {
+    const res = classifyMove({
+      winProbBefore: 68.0,
+      winProbAfter: 67.5,
+      bestWinProb: 68.0,
+      secondBestWinProb: 48.0,
+      playedUci: "d1h5",
+      bestUci: "d1h5",
+    });
+    expect(res.classification).toBe("great");
+  });
+
+  // 18. Miss (missing a tactical punishment on opponent blunder)
+  it("Position 18: Miss detection when failing to punish winning tactic", () => {
+    const res = classifyMove({
+      winProbBefore: 78.0,
+      winProbAfter: 52.0,
+      bestWinProb: 78.0,
+      playedUci: "a2a3",
+      bestUci: "d1h5",
+    });
+    expect(res.classification).toBe("miss");
+  });
+
+  // 19. Material sacrifice detector (Greek Gift Bxh7+)
+  it("Position 19: Detects real material sacrifice on Bxh7+", () => {
+    const greekGiftFen =
+      "rnbq1rk1/ppp2ppp/4pn2/3p4/2PP4/2NB1N2/PP3PPP/R1BQ1RK1 w - - 0 7";
+    expect(detectMaterialSacrifice(greekGiftFen, "d3h7")).toBe(true);
+    // Quiet move is not a sacrifice
+    expect(detectMaterialSacrifice(greekGiftFen, "a2a3")).toBe(false);
+  });
+
+  // 20. White-POV score conversion for Black mover
+  it("Position 20: Converts White-POV score correctly for Black to move", () => {
+    // Score is -300 cp (Black is up 3 pawns in White POV)
+    const blackWinProb = scoreToMoverWinProb({ cp: -300 }, "black", "white");
+    expect(blackWinProb).toBeGreaterThan(70);
+    const whiteWinProb = scoreToMoverWinProb({ cp: -300 }, "white", "white");
+    expect(whiteWinProb).toBeLessThan(30);
   });
 });

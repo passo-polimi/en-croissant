@@ -83,6 +83,8 @@ interface ChessboardProps {
   onMove?: (uci: string) => void;
   cgRef?: React.Ref<ChessgroundRef>;
   enablePremoves?: boolean;
+  /** Suppresses engine best-move spoiler arrows while keeping EvalBar & annotation badges active */
+  hideEngineArrows?: boolean;
 }
 
 function Board({
@@ -98,6 +100,7 @@ function Board({
   onMove,
   cgRef,
   enablePremoves = false,
+  hideEngineArrows = false,
 }: ChessboardProps) {
   const { t } = useTranslation();
 
@@ -241,7 +244,7 @@ function Board({
   }
 
   let shapes: DrawShape[] = [];
-  if (showArrows && evalOpen && arrows.size > 0 && pos) {
+  if (showArrows && !hideEngineArrows && evalOpen && arrows.size > 0 && pos) {
     const entries = Array.from(arrows.entries()).sort((a, b) => a[0] - b[0]);
     for (const [i, moves] of entries) {
       if (i < 4) {

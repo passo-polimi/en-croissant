@@ -124,6 +124,7 @@ export const BoardCoach: React.FC<BoardCoachProps> = ({ tabId }) => {
     inaccuracy: 0,
     mistake: 0,
     blunder: 0,
+    miss: 0,
     forced: 0,
   });
   const [keyMoments, setKeyMoments] = useState<KeyMoment[]>([]);
@@ -250,6 +251,7 @@ export const BoardCoach: React.FC<BoardCoachProps> = ({ tabId }) => {
       inaccuracy: 0,
       mistake: 0,
       blunder: 0,
+      miss: 0,
       forced: 0,
     });
     setKeyMoments([]);
