@@ -112,15 +112,21 @@ Test Files  15 passed (15)
      Tests  126 passed (126)
 ```
 
-Type-check e build di produzione Vite:
-```
-$ tsc --noEmit && vite build
-✓ 9414 modules transformed.
-dist/index.html                     0.91 kB
-dist/assets/index-Cg5sm7vy.css    415.08 kB
-dist/assets/index-CIU4f6WV.js   5,234.16 kB
-✓ built in 5.43s (0 errors)
-```
+## 4. Evoluzione Successiva (Ripristino & Upgrade "Play Coach" 2026-11)
+
+Per risolvere i bug della prima integrazione e portare l'esperienza al livello previsto dal nuovo `implementation_plan.md`:
+
+- **Engine Bridge Reale (`src/coach/engine/uciQuery.ts`)**: Iscrizione a `events.bestMovesPayload` *prima* della chiamata a `commands.getBestMoves`, gestione di `progress >= 100`, fast-path su risultato cached, cancellazione sicura e conversione coerente dei punteggi White-POV (`scorePerspective: "white"`).
+- **Eval Bar Live senza Spoiler (`Board.tsx`, `BoardCoach.tsx`)**: Aggiornamento continuo di `currentNode.score` ad ogni semimossa (e durante la riflessione progressiva dell'analista Stockfish), con prop `hideEngineArrows` per sopprimere le frecce spoiler del motore lasciando attive Eval Bar, `AnnotationHint` e le shape esplicite del coach.
+- **Simbolini Live Completi (`src/utils/annotation.ts`, `AnnotationHint.tsx`, `src/coach/analyst/badges.ts`)**: Supporto completo anche per `★` (`$150` Best), `✓` (`$151` Good/Excellent) e `📖` (`$152` Book), oltre a `!!`, `!`, `?!`, `?`, `??`, `⊗` (Miss con soglia di punizione tattica mancata) e `□` (Forced), con SVG dedicati e persistenza PGN valida.
+- **Coach Pack Modulari + GothamChess (`src/coach/personas/packs/gothamchess.ts`, `loadUserPacks.ts`)**: Aggiunto GothamChess come coach di default con avatar SVG dedicato, repertori pesati multi-linea (Vienna, London, Scotch, Caro-Kann, King's Indian, Slav), supporto asset locali (`convertFileSrc` / `customAudio`) e bottoni UI per import JSON, export template e apertura cartella `coaches/`.
+- **Rollback & Riprova da Qui (`src/coach/state/coachReview.ts`)**: Statistiche, accuracy e momenti critici derivati dinamicamente dalla mainline del `TreeStore` senza drift; esplorazione della cronologia con pausa automatica del bot e troncamento sicuro da qualsiasi mossa.
+- **Spiegazioni SAN & Sommario con Grafico (`explain.ts`, `CoachSummary.tsx`, `CoachBubble.tsx`)**: Varianti di confutazione convertite in SAN, rilevamento forchette (`fork`), frecce verde+rossa per "Mostra perché", minacce ("Cosa minaccia?"), Blunder Guard post-valutazione in Friendly/Assisted, `AreaChart` (`@mantine/charts`) nel riepilogo finale e ponte unificato con `CoachBubble`.
+
+### Verifica Finale Suite & Build (post-Fase 6):
+- `pnpm vitest run`: **18 file di test passati (144 test passati, 0 fallimenti)** — inclusi `uciQuery.test.ts`, `coachReview.test.ts`, `treeStoreCoach.test.ts`, `classifyAndExplain.test.ts`, `schema.test.ts`, `registry.test.ts`, `selectMove.test.ts`, `gateSimulation.test.ts`, `commentary.test.ts`, `chess.test.ts`, `store.test.ts`.
+- `pnpm build-vite` (`tsc --noEmit && vite build`): **0 errori** (`9419` moduli trasformati).
+- `pnpm exec oxlint src/coach/`: **0 errori** (`26` warning non bloccanti su React Compiler hints).
 
 ---
 

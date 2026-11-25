@@ -6,19 +6,38 @@ L'implementazione è **100% originale**, eseguita localmente senza dipendere da 
 
 ---
 
-## 1. I Coach di Default
+## 1. I Coach Disponibili
 
-Tutti i coach inclusi sono personaggi originali, ciascuno con uno stile scacchistico distintivo, repertorio d'apertura e voce bilingue (italiano e inglese):
+La modalità include **GothamChess** come coach di default più i 3 coach originali di En Croissant, oltre al supporto completo per importare/esportare pack personalizzati via UI:
 
 | Coach | Titolo | Stile & Profilo | Range Elo | Repertorio Principale |
 | :--- | :--- | :--- | :--- | :--- |
-| **Aurelio** | *Il Maestro* | Posizionale, solido, predilige finali, pazienza e strutture pedonali solide | 800 – 2200 | Gioco Piano, Ruy Lopez, Difesa Slava |
-| **Lampo** | *Il Fulmine* | Aggressivo, tattico, ama sacrifici d'iniziativa, attacchi diretti e aperture aperte | 600 – 2000 | Gambetto di Re, Attacco Fegatello, Difesa Siciliana |
-| **Professore** | *Il Professore* | Didattico, equilibrato, focus sui principi di sviluppo e spiegazioni chiare | 900 – 2100 | Partita Spagnola, Difesa Francese, Gambetto di Donna |
+| **GothamChess** (`gothamchess`) | *The Internet's Chess Teacher* | Didattico-tattico, enfatico, ama strutture pratiche e tattiche chiare | 400 – 2400 | Vienna Game, London System, Scotch, Caro-Kann, King's Indian, Slav |
+| **Aurelio** (`aurelio`) | *Il Maestro* | Posizionale, solido, predilige finali, pazienza e strutture pedonali solide | 800 – 2200 | Gioco Piano, Ruy Lopez, Difesa Slava |
+| **Lampo** (`lampo`) | *Il Fulmine* | Aggressivo, tattico, ama sacrifici d'iniziativa, attacchi diretti e aperture aperte | 600 – 2000 | Gambetto di Re, Attacco Fegatello, Difesa Siciliana |
+| **Professore** (`professore`) | *Il Professore* | Didattico, equilibrato, focus sui principi di sviluppo e spiegazioni chiare | 900 – 2100 | Partita Spagnola, Difesa Francese, Gambetto di Donna |
+
+*Nota sui pack importabili*: Puoi importare altri coach (o crearne di nuovi con il pulsante **"Importa Coach JSON"** nel dialog di configurazione, o scaricando un template tramite **"Esporta Template JSON"**) salvandoli in `<AppDataDir>/coaches/*.json` con eventuali immagini avatar o audio locali nella stessa cartella.
 
 ---
 
-## 2. Livelli di Assistenza
+## 2. Funzionalità Live Durante la Partita
+
+- **Eval Bar Live senza Spoiler**: La barra laterale di valutazione (`EvalBar`) si aggiorna in tempo reale ad ogni mossa e anche durante la riflessione dell'analista Stockfish, ma **le frecce spoiler del motore restano nascoste** sulla scacchiera durante il gioco (attivabili/disattivabili a scelta tramite toggle dedicato o livello *Assistita*).
+- **Valutazione Mossa con Simbolini Classici**: Ad ogni mossa vengono calcolati `winProbBefore`, `winProbAfter`, `bestUci`, eventuale sacrificio reale e `AnnotationHint` sulla casella di arrivo e nella notazione (`MoveCell`):
+  - `!!` Brillante, `!` Grande Mossa, `★` Migliore, `✓` Eccellente/Buona, `📖` Teoria, `?!` Imprecisione, `?` Errore, `??` Svista Grave, `⊗` Occasione Mancata (Miss), `□` Mossa Forzata.
+  - Il toggle **"Mostra tutti i simbolini"** consente di decidere se visualizzare anche `★`, `✓` e `📖` oltre alle annotazioni critiche.
+- **Mostra Perché & Cosa Minaccia?**:
+  - Dopo un'imprecisione, errore, svista o miss, il pulsante **"Mostra perché"** disegna sulla board una freccia **verde** per la mossa migliore alternativa e una **rossa** per la confutazione avversaria, accompagnate dalla variante PV in formato SAN leggibile.
+  - Il pulsante **"Cosa minaccia?"** interroga l'analista sull'altra parte (usando la mossa nulla / `swapMove`) per evidenziare in rosso l'attacco più pericoloso dell'avversario.
+- **Rollback & Riprova da Qui (Time-Travel Review)**:
+  - Pulsante rapido **"Ritira"** per annullare l'ultimo turno completo.
+  - Cliccando su qualsiasi mossa passata nella `GameNotation` o usando `MoveControls`, l'avversario bot si mette in pausa automatica e appare il banner **"Stai ispezionando una mossa precedente"** con il pulsante **"Riprova da qui"** (tronca la partita a quel punto e fa ripartire il gioco da lì) o **"Torna all'ultima mossa"**. Tutti i contatori e la precisione sono derivati in tempo reale dalla mainline senza drift dopo il rollback.
+- **Scelta Motore Bot Avversario**: Nel setup iniziale puoi scegliere se usare Stockfish modulato sul profilo del coach oppure un motore umano locale installato come **Maia Chess** o **Rodent IV** per le mosse del bot, mantenendo Stockfish come analista dedicato per Eval Bar e simbolini.
+
+---
+
+## 3. Livelli di Assistenza
 
 All'avvio di una partita è possibile scegliere tra tre modalità:
 
@@ -39,7 +58,7 @@ All'avvio di una partita è possibile scegliere tra tre modalità:
 
 ---
 
-## 3. Sintesi Vocale di Sistema (TTS)
+## 4. Sintesi Vocale di Sistema (TTS)
 
 Il coach supporta la riproduzione vocale dei commenti tramite `window.speechSynthesis`.
 - **Locale e Privato**: Nessuna chiamata di rete, nessuna clonazione vocale; utilizza i sintetizzatori vocali già presenti nel sistema operativo (Windows, macOS, Linux).
@@ -48,7 +67,7 @@ Il coach supporta la riproduzione vocale dei commenti tramite `window.speechSynt
 
 ---
 
-## 4. Riepilogo di Fine Partita (Coach Summary)
+## 5. Riepilogo di Fine Partita (Coach Summary)
 
 Al termine del match (matto, patta o abbandono), compare la finestra modale riepilogativa:
 - **Precisione Comparata**: calcolo percentuale standard dell'accuratezza del giocatore e del coach.
@@ -59,7 +78,7 @@ Al termine del match (matto, patta o abbandono), compare la finestra modale riep
 
 ---
 
-## 5. Come Creare un Pack Coach Personalizzato
+## 6. Come Creare un Pack Coach Personalizzato
 
 È possibile aggiungere coach personalizzati inserendo file JSON nella directory:
 ```
@@ -127,7 +146,7 @@ All'avvio, l'applicazione rileva e convalida automaticamente i file JSON tramite
 
 ---
 
-## 6. Architettura & Conformità Tecnica
+## 7. Architettura & Conformità Tecnica
 
 - **Nessuna regressione sulla Board**: Rispetto rigoroso della proprietà di `transform` da parte di Chessground. Frecce e cerchi sono renderizzati unicamente tramite `drawable.autoShapes` nel tree store. Il drag, il pendolo WAAPI e l'highlight dello scacco funzionano fluidamente.
 - **Backend-Zero (100% Frontend)**: Tutta la logica di intelligenza di gioco, campionamento softmax con tolleranza d'errore, classificazione delta win-prob e generazione spiegazioni è implementata in TypeScript puro e modulare nel frontend, riusando i comandi Tauri UCI (`getBestMoves`, `stopEngine`).
