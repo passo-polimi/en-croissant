@@ -205,4 +205,34 @@ describe("selectMove logic and style bias", () => {
     expect(result.evaluations.length).toBe(1);
     expect(result.evaluations[0].probability).toBe(1.0);
   });
+
+  it("correctly inverts White-POV engine scores when Black is to move", () => {
+    // Position: 1. e4 (Black to move)
+    const blackToMoveFen =
+      "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1";
+
+    // From White POV (as emitted by En Croissant Rust backend):
+    // - "c7c5" has cp: +20 (good/equal for Black)
+    // - "f7f5" has cp: +350 (bad for Black, +3.5 pawns for White!)
+    const candidates: CandidateMove[] = [
+      { uci: "c7c5", cp: 20 },
+      { uci: "f7f5", cp: 350 },
+    ];
+
+    const result = selectMove({
+      fen: blackToMoveFen,
+      candidates,
+      style: neutralStyle,
+      elo: 2000,
+      scorePerspective: "white",
+      rng: () => 0.05,
+    });
+
+    expect(result.selectedMove.uci).toBe("c7c5");
+    const c5Eval = result.evaluations.find((e) => e.uci === "c7c5");
+    expect(c5Eval).toBeDefined();
+    expect(c5Eval!.winProb).toBeLessThan(50); // White is +0.2 -> Black winProb < 50
+    // Blunder f7f5 (White +3.5) must be strictly excluded from Black's pool at Elo 2000!
+    expect(result.evaluations.find((e) => e.uci === "f7f5")).toBeUndefined();
+  });
 });

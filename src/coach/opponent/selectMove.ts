@@ -34,9 +34,22 @@ export function selectMove(params: {
   candidates: CandidateMove[];
   style: StyleProfile;
   elo: number;
+  /**
+   * Perspective of the incoming `cp` / `mate` evaluations:
+   * - `"white"` (default): En Croissant backend (`parse_uci_attrs`) always normalizes scores to White POV.
+   * - `"mover"`: Scores are already from the side-to-move's perspective (used in unit tests).
+   */
+  scorePerspective?: "white" | "mover";
   rng?: () => number;
 }): SelectedMoveResult {
-  const { fen, candidates, style, elo, rng = Math.random } = params;
+  const {
+    fen,
+    candidates,
+    style,
+    elo,
+    scorePerspective = "white",
+    rng = Math.random,
+  } = params;
 
   if (candidates.length === 0) {
     throw new Error("selectMove requires at least one candidate move");
@@ -47,12 +60,13 @@ export function selectMove(params: {
   const pos = Chess.fromSetup(setup).unwrap();
   const moverColor = pos.turn;
 
-  // Compute win probability for each candidate from the perspective of mover
+  // Compute win probability for each candidate from the perspective of the mover
   const scoredCandidates = candidates.map((c) => {
-    // Engine evaluations are relative to mover or White; normalize to mover perspective
-    let winProb = scoreToWinProb({ cp: c.cp, mate: c.mate });
-    // In UCI, some engines output cp from White's POV; if negative turn, winProb is 100 - winProb if needed
-    // Assuming c.cp is already POV of side to move (or normalized by chessops/engine wrapper)
+    const needsInvert = scorePerspective === "white" && moverColor === "black";
+    const cp = c.cp !== undefined && needsInvert ? -c.cp : c.cp;
+    const mate = c.mate !== undefined && needsInvert ? -c.mate : c.mate;
+
+    let winProb = scoreToWinProb({ cp, mate });
     winProb = Math.max(0, Math.min(100, winProb));
     return { candidate: c, winProb };
   });

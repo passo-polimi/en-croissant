@@ -65,7 +65,11 @@ export interface TreeStoreState extends TreeState {
     setHeaders: (payload: GameHeaders) => void;
     setResult: (payload: Outcome) => void;
     setShapes: (shapes: DrawShape[]) => void;
+    replaceShapes: (shapes: DrawShape[]) => void;
     setScore: (score: Score) => void;
+    setScoreAtPath: (path: number[], score: Score) => void;
+    setAnnotationAtPath: (path: number[], annotation: Annotation | null) => void;
+    truncateAfterPath: (path: number[]) => void;
 
     clearShapes: () => void;
 
@@ -475,6 +479,16 @@ export const createTreeStore = (id?: string, initialTree?: TreeState) => {
                     setShapes(state, shapes);
                 }),
             ),
+        replaceShapes: (shapes) =>
+            set(
+                produce((state) => {
+                    state.dirty = true;
+                    const node = getNodeAtPath(state.root, state.position);
+                    if (node) {
+                        node.shapes = [...shapes];
+                    }
+                }),
+            ),
         setScore: (score) =>
             set(
                 produce((state) => {
@@ -483,6 +497,46 @@ export const createTreeStore = (id?: string, initialTree?: TreeState) => {
                     if (node) {
                         node.score = score;
                     }
+                }),
+            ),
+        setScoreAtPath: (path, score) =>
+            set(
+                produce((state) => {
+                    state.dirty = true;
+                    const node = getNodeAtPath(state.root, path);
+                    if (node) {
+                        node.score = score;
+                    }
+                }),
+            ),
+        setAnnotationAtPath: (path, annotation) =>
+            set(
+                produce((state) => {
+                    state.dirty = true;
+                    const node = getNodeAtPath(state.root, path);
+                    if (!node) return;
+                    if (!annotation) {
+                        node.annotations = [];
+                        return;
+                    }
+                    const group = ANNOTATION_INFO[annotation]?.group;
+                    const filtered = group
+                        ? node.annotations.filter((a) => ANNOTATION_INFO[a]?.group !== group)
+                        : node.annotations.filter((a) => a !== annotation);
+                    node.annotations = [...filtered, annotation].sort((a, b) =>
+                        (ANNOTATION_INFO[a]?.nag ?? 0) > (ANNOTATION_INFO[b]?.nag ?? 0) ? 1 : -1,
+                    );
+                }),
+            ),
+        truncateAfterPath: (path) =>
+            set(
+                produce((state) => {
+                    state.dirty = true;
+                    const node = getNodeAtPath(state.root, path);
+                    if (!node) return;
+                    node.children = [];
+                    state.position = [...path];
+                    state.headers.result = "*";
                 }),
             ),
         addAnalysis: (analysis, options) =>

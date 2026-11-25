@@ -1,5 +1,5 @@
 import { atom } from "jotai";
-import { atomWithStorage } from "jotai/utils";
+import { atomFamily, atomWithStorage } from "jotai/utils";
 import { DEFAULT_COACH_ID } from "../personas/registry";
 import type { AssistanceLevel, CoachPersona } from "../personas/types";
 
@@ -24,6 +24,37 @@ export const coachTtsEnabledAtom = atomWithStorage<boolean>(
 export const coachLiveEvalAtom = atomWithStorage<boolean>(
   "coach-live-eval",
   true
+);
+
+export const coachShowAllBadgesAtom = atomWithStorage<boolean>(
+  "coach-show-all-badges",
+  true
+);
+
+export const coachShowBotBadgesAtom = atomWithStorage<boolean>(
+  "coach-show-bot-badges",
+  true
+);
+
+export const coachShowEngineArrowsAtom = atomWithStorage<boolean>(
+  "coach-show-engine-arrows",
+  false
+);
+
+export interface CoachTabSession {
+  configured: boolean;
+  coachId: string;
+  userColor: "white" | "black";
+  elo: number;
+  assistanceLevel: AssistanceLevel;
+  opponentEngineId?: string;
+}
+
+/**
+ * Per-tab session state so switching tabs does not reset the match or reopen the setup modal.
+ */
+export const coachTabSessionFamily = atomFamily((_tabId: string) =>
+  atom<CoachTabSession | null>(null)
 );
 
 // Runtime User Packs and Warnings
