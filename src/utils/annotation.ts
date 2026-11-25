@@ -35,7 +35,10 @@ export type Annotation =
     | "∆"
     | "□"
     | "⨀"
-    | "⊗";
+    | "⊗"
+    | "★"
+    | "✓"
+    | "📖";
 
 export const NAG_INFO = new Map<string, Annotation>([
     ["$1", "!"],
@@ -70,6 +73,9 @@ export const NAG_INFO = new Map<string, Annotation>([
     ["$139", "⊕"],
     ["$140", "∆"],
     ["$146", "N"],
+    ["$150", "★"],
+    ["$151", "✓"],
+    ["$152", "📖"],
 ]);
 
 type AnnotationInfo = {
@@ -184,9 +190,12 @@ export const ANNOTATION_INFO: Record<Annotation, AnnotationInfo> = {
     },
     "⊕": { name: "Time Trouble", translationKey: "TimeTrouble", nag: 138 },
     "∆": { name: "With the idea", translationKey: "WithIdea", nag: 140 },
-    "□": { name: "Only move", translationKey: "OnlyMove", nag: 7 },
+    "□": { group: "basic", name: "Only move", translationKey: "OnlyMove", color: "blue", nag: 7 },
     "⨀": { name: "Zugzwang", translationKey: "Zugzwang", nag: 22 },
-    "⊗": { name: "Miss", color: "red", nag: 9 },
+    "⊗": { group: "basic", name: "Miss", color: "red", nag: 9 },
+    "★": { group: "basic", name: "Best", color: "green", nag: 150 },
+    "✓": { group: "basic", name: "Good", color: "lime", nag: 151 },
+    "📖": { group: "basic", name: "Book", color: "yellow", nag: 152 },
 };
 
 export function isBasicAnnotation(

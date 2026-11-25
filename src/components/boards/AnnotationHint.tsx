@@ -8,7 +8,10 @@ import { squareToCoordinates } from "@/utils/chessops";
 
 const ENHANCED_BADGE_COLORS: Partial<Record<Annotation, string>> = {
   "!!": "#26C2A3", // Brilliant
-  "!": "#81B64C",  // Great
+  "!": "#5B8BB0",  // Great
+  "★": "#81B64C",  // Best
+  "✓": "#96BC4B",  // Excellent / Good
+  "📖": "#A88865", // Book
   "!?": "#A358DF", // Interesting
   "?!": "#E69E19", // Inaccuracy
   "?": "#FA8C38",  // Mistake
@@ -288,6 +291,30 @@ const glyphToSvg: Record<Annotation, ReactNode> = {
       <path
         fill="#fff"
         d="M 35 20 L 50 35 L 65 20 L 80 35 L 65 50 L 80 65 L 65 80 L 50 65 L 35 80 L 20 65 L 35 50 L 20 35 L 35 20 Z"
+      />
+    </>
+  ),
+  "★": (
+    <>
+      <path
+        fill="#fff"
+        d="M 50 15 L 60.5 36.8 L 84.5 40.2 L 67.2 57.1 L 71.3 81 L 50 69.7 L 28.7 81 L 32.8 57.1 L 15.5 40.2 L 39.5 36.8 Z"
+      />
+    </>
+  ),
+  "✓": (
+    <>
+      <path
+        fill="#fff"
+        d="M 22 52 L 30 44 L 43 57 L 70 30 L 78 38 L 43 73 Z"
+      />
+    </>
+  ),
+  "📖": (
+    <>
+      <path
+        fill="#fff"
+        d="M 18 28 C 28 24 39 25 48 31 L 48 73 C 39 67 28 66 18 70 Z M 82 28 C 72 24 61 25 52 31 L 52 73 C 61 67 72 66 82 70 Z"
       />
     </>
   ),
