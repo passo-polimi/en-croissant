@@ -278,9 +278,12 @@ export const BoardCoach: React.FC<BoardCoachProps> = ({ tabId }) => {
       });
   }, [mainline.nodes, reviewVersion]);
 
-  // Keep badges in sync when `showAllBadges` switch is toggled live
+  // Keep badges in sync when `showAllBadges` or `showBotBadges` changes without creating a render loop
+  const mainlineNodesRef = useRef(mainline.nodes);
+  mainlineNodesRef.current = mainline.nodes;
+
   useEffect(() => {
-    for (const item of mainline.nodes) {
+    for (const item of mainlineNodesRef.current) {
       if (!item.node.move) continue;
       if (item.color !== userColor && !showBotBadges) {
         if (item.node.annotations.length > 0) {
@@ -292,10 +295,16 @@ export const BoardCoach: React.FC<BoardCoachProps> = ({ tabId }) => {
       const entry = reviewMapRef.current.get(key);
       if (entry) {
         const badge = classificationToAnnotation(entry.classification, showAllBadges);
-        setAnnotationAtPath(item.path, badge);
+        const alreadyHasExact =
+          badge === null
+            ? item.node.annotations.length === 0
+            : item.node.annotations.includes(badge);
+        if (!alreadyHasExact) {
+          setAnnotationAtPath(item.path, badge);
+        }
       }
     }
-  }, [showAllBadges, showBotBadges, mainline.nodes, userColor, setAnnotationAtPath, reviewVersion]);
+  }, [showAllBadges, showBotBadges, userColor, setAnnotationAtPath, reviewVersion]);
 
   // Continuous live think-ahead analysis on the currently displayed position
   const positionRef = useRef<number[]>(position);
@@ -336,18 +345,19 @@ export const BoardCoach: React.FC<BoardCoachProps> = ({ tabId }) => {
     [ttsEnabled, activeCoach]
   );
 
-  // Detect opening name along mainline
+  // Detect opening name along mainline (keyed on move count & viewed depth, not annotation/score ticks)
   useEffect(() => {
-    if (mainline.nodes.length === 0) {
+    if (mainline.uciMoves.length === 0) {
       setOpeningName("");
       return;
     }
-    getOpening(root, position)
+    const snap = store.getState();
+    getOpening(snap.root, snap.position)
       .then((name) => {
         if (name) setOpeningName(name);
       })
       .catch(() => {});
-  }, [root, position, mainline.nodes.length]);
+  }, [store, mainline.uciMoves.length, position.length]);
 
   // Helper to evaluate a newly played move (user or bot) asynchronously and populate EvalBar + Badge
   const evaluatePlayedMove = useCallback(

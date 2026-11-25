@@ -43,6 +43,15 @@ describe("TreeStore coach extensions", () => {
     // Replacing an annotation in the same group replaces it cleanly
     store.getState().setAnnotationAtPath([0, 0], "??");
     expect(store.getState().getNode([0, 0])?.annotations).toEqual(["??"]);
+
+    // Idempotent calls must preserve root reference to avoid React/Zustand re-render loops
+    const rootRefBefore = store.getState().root;
+    store.getState().setAnnotationAtPath([0, 0], "??");
+    store.getState().setScoreAtPath([0, 0], {
+      value: { type: "cp", value: 25 },
+      wdl: null,
+    });
+    expect(store.getState().root).toBe(rootRefBefore);
   });
 
   it("truncateAfterPath removes subsequent moves and sets active position to path", () => {

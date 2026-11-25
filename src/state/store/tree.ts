@@ -502,30 +502,48 @@ export const createTreeStore = (id?: string, initialTree?: TreeState) => {
         setScoreAtPath: (path, score) =>
             set(
                 produce((state) => {
-                    state.dirty = true;
                     const node = getNodeAtPath(state.root, path);
-                    if (node) {
-                        node.score = score;
+                    if (!node) return;
+                    const cur = node.score;
+                    if (
+                        cur &&
+                        cur.value.type === score.value.type &&
+                        cur.value.value === score.value.value &&
+                        cur.wdl?.[0] === score.wdl?.[0] &&
+                        cur.wdl?.[1] === score.wdl?.[1] &&
+                        cur.wdl?.[2] === score.wdl?.[2]
+                    ) {
+                        return;
                     }
+                    state.dirty = true;
+                    node.score = score;
                 }),
             ),
         setAnnotationAtPath: (path, annotation) =>
             set(
                 produce((state) => {
-                    state.dirty = true;
                     const node = getNodeAtPath(state.root, path);
                     if (!node) return;
+                    let nextAnnotations: Annotation[];
                     if (!annotation) {
-                        node.annotations = [];
+                        nextAnnotations = [];
+                    } else {
+                        const group = ANNOTATION_INFO[annotation]?.group;
+                        const filtered = group
+                            ? node.annotations.filter((a) => ANNOTATION_INFO[a]?.group !== group)
+                            : node.annotations.filter((a) => a !== annotation);
+                        nextAnnotations = [...filtered, annotation].sort((a, b) =>
+                            (ANNOTATION_INFO[a]?.nag ?? 0) > (ANNOTATION_INFO[b]?.nag ?? 0) ? 1 : -1,
+                        );
+                    }
+                    if (
+                        nextAnnotations.length === node.annotations.length &&
+                        nextAnnotations.every((a, i) => node.annotations[i] === a)
+                    ) {
                         return;
                     }
-                    const group = ANNOTATION_INFO[annotation]?.group;
-                    const filtered = group
-                        ? node.annotations.filter((a) => ANNOTATION_INFO[a]?.group !== group)
-                        : node.annotations.filter((a) => a !== annotation);
-                    node.annotations = [...filtered, annotation].sort((a, b) =>
-                        (ANNOTATION_INFO[a]?.nag ?? 0) > (ANNOTATION_INFO[b]?.nag ?? 0) ? 1 : -1,
-                    );
+                    state.dirty = true;
+                    node.annotations = nextAnnotations;
                 }),
             ),
         truncateAfterPath: (path) =>
