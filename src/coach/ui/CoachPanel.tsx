@@ -7,16 +7,22 @@ import {
   Group,
   Paper,
   Stack,
+  Switch,
   Text,
   Tooltip,
 } from "@mantine/core";
 import {
   IconArrowBack,
   IconBulb,
+  IconEye,
   IconFlag,
+  IconRotateClockwise,
+  IconShieldExclamation,
   IconVolume,
   IconVolumeOff,
 } from "@tabler/icons-react";
+import type { MoveClassification } from "../analyst/classifyMove";
+import { getClassificationLabelIt } from "../analyst/badges";
 import type { CoachPersona, Mood } from "../personas/types";
 import { CoachAvatar } from "./CoachAvatar";
 
@@ -25,16 +31,53 @@ export interface CoachPanelProps {
   currentMessage: string;
   mood: Mood;
   isThinking?: boolean;
+  openingName?: string;
+  lastClassification?: MoveClassification | null;
+  canShowWhy?: boolean;
+  canShowThreat?: boolean;
+  isViewingHistory?: boolean;
+  viewedMoveNumber?: number;
   hintLevel: number;
   maxHintsAllowed?: number;
   ttsEnabled: boolean;
+  showAllBadges: boolean;
   canTakeback: boolean;
   canHint: boolean;
   isGameOver: boolean;
   onTakeback: () => void;
+  onRollbackToViewed?: () => void;
+  onJumpToLatest?: () => void;
   onRequestHint: () => void;
+  onShowWhy?: () => void;
+  onShowThreat?: () => void;
   onResign: () => void;
   onToggleTts: () => void;
+  onToggleShowAllBadges: () => void;
+}
+
+function getClassificationBadgeColor(cls: MoveClassification): string {
+  switch (cls) {
+    case "brilliant":
+      return "cyan";
+    case "great":
+      return "blue";
+    case "best":
+      return "green";
+    case "excellent":
+    case "good":
+      return "lime";
+    case "book":
+      return "yellow";
+    case "inaccuracy":
+      return "orange";
+    case "mistake":
+      return "orange";
+    case "blunder":
+    case "miss":
+      return "red";
+    default:
+      return "gray";
+  }
 }
 
 export const CoachPanel: React.FC<CoachPanelProps> = ({
@@ -42,65 +85,111 @@ export const CoachPanel: React.FC<CoachPanelProps> = ({
   currentMessage,
   mood,
   isThinking = false,
+  openingName,
+  lastClassification,
+  canShowWhy = false,
+  canShowThreat = false,
+  isViewingHistory = false,
+  viewedMoveNumber,
   hintLevel,
   maxHintsAllowed = 3,
   ttsEnabled,
+  showAllBadges,
   canTakeback,
   canHint,
   isGameOver,
   onTakeback,
+  onRollbackToViewed,
+  onJumpToLatest,
   onRequestHint,
+  onShowWhy,
+  onShowThreat,
   onResign,
   onToggleTts,
+  onToggleShowAllBadges,
 }) => {
   return (
     <Card
       withBorder
       radius="md"
-      p="md"
+      p="sm"
       style={{
         display: "flex",
         flexDirection: "column",
-        gap: "12px",
+        gap: "10px",
+        height: "100%",
         background: "var(--mantine-color-default)",
       }}
     >
-      {/* Header: Coach Avatar + Name & Tagline + TTS Toggle */}
+      {/* Header: Coach Avatar + Name + Opening + Controls */}
       <Group justify="space-between" align="center" wrap="nowrap">
         <Group gap="sm" align="center" wrap="nowrap" style={{ minWidth: 0 }}>
           <CoachAvatar
             coachId={coach.id}
+            avatar={coach.avatar}
+            displayName={coach.displayName}
             mood={isThinking ? "thinking" : mood}
-            size={56}
+            size={52}
             accentColor={coach.accent}
           />
           <Stack gap={2} style={{ minWidth: 0 }}>
-            <Group gap="xs" align="center">
+            <Group gap={6} align="center" wrap="nowrap">
+              {coach.badge && (
+                <Badge size="xs" color="red" variant="filled">
+                  {coach.badge}
+                </Badge>
+              )}
               <Text fw={700} size="sm" truncate>
                 {coach.displayName}
               </Text>
               {isThinking && (
                 <Badge size="xs" color="blue" variant="light">
-                  Sta pensando...
+                  Analisi...
                 </Badge>
               )}
             </Group>
             <Text size="xs" c="dimmed" truncate>
-              {coach.tagline}
+              {openingName || coach.tagline}
             </Text>
           </Stack>
         </Group>
 
-        <Tooltip label={ttsEnabled ? "Disattiva voce" : "Attiva voce"}>
-          <ActionIcon
-            variant={ttsEnabled ? "filled" : "subtle"}
-            color="blue"
-            onClick={onToggleTts}
-            size="md"
+        <Group gap={6} wrap="nowrap">
+          <Tooltip label={ttsEnabled ? "Disattiva voce" : "Attiva voce"}>
+            <ActionIcon
+              variant={ttsEnabled ? "filled" : "subtle"}
+              color="blue"
+              onClick={onToggleTts}
+              size="md"
+            >
+              {ttsEnabled ? <IconVolume size={18} /> : <IconVolumeOff size={18} />}
+            </ActionIcon>
+          </Tooltip>
+        </Group>
+      </Group>
+
+      {/* Classification pill + toggle for showing all move badges */}
+      <Group justify="space-between" align="center" wrap="nowrap">
+        {lastClassification ? (
+          <Badge
+            size="sm"
+            variant="light"
+            color={getClassificationBadgeColor(lastClassification)}
           >
-            {ttsEnabled ? <IconVolume size={18} /> : <IconVolumeOff size={18} />}
-          </ActionIcon>
-        </Tooltip>
+            {getClassificationLabelIt(lastClassification)}
+          </Badge>
+        ) : (
+          <Text size="xs" c="dimmed">
+            In attesa della tua mossa
+          </Text>
+        )}
+
+        <Switch
+          size="xs"
+          checked={showAllBadges}
+          onChange={onToggleShowAllBadges}
+          label="Tutti i simboli"
+        />
       </Group>
 
       {/* Speech bubble */}
@@ -110,16 +199,75 @@ export const CoachPanel: React.FC<CoachPanelProps> = ({
         radius="md"
         style={{
           background: "var(--mantine-color-body)",
-          position: "relative",
-          minHeight: "56px",
+          minHeight: "58px",
           display: "flex",
-          alignItems: "center",
+          flexDirection: "column",
+          justifyContent: "center",
+          gap: "8px",
+          flex: 1,
+          overflowY: "auto",
         }}
       >
         <Text size="sm" style={{ lineHeight: 1.45 }}>
           {currentMessage || "Pronto a iniziare! Fai la tua prima mossa."}
         </Text>
+
+        {/* Contextual Coach Action Buttons */}
+        {(canShowWhy || canShowThreat) && !isGameOver && (
+          <Group gap="xs">
+            {canShowWhy && onShowWhy && (
+              <Button
+                size="compact-xs"
+                variant="light"
+                color="orange"
+                leftSection={<IconEye size={13} />}
+                onClick={onShowWhy}
+              >
+                Mostra perché
+              </Button>
+            )}
+            {canShowThreat && onShowThreat && (
+              <Button
+                size="compact-xs"
+                variant="light"
+                color="red"
+                leftSection={<IconShieldExclamation size={13} />}
+                onClick={onShowThreat}
+              >
+                Cosa minaccia?
+              </Button>
+            )}
+          </Group>
+        )}
       </Paper>
+
+      {/* History Browsing Banner -> Direct Rollback */}
+      {isViewingHistory && !isGameOver && (
+        <Paper withBorder p="xs" radius="sm" bg="rgba(59, 130, 246, 0.1)">
+          <Group justify="space-between" align="center" wrap="nowrap" gap="xs">
+            <Text size="xs" fw={600} truncate>
+              Stai vedendo mossa {viewedMoveNumber ?? ""}
+            </Text>
+            <Group gap={6} wrap="nowrap">
+              {onRollbackToViewed && (
+                <Button
+                  size="compact-xs"
+                  color="green"
+                  leftSection={<IconRotateClockwise size={13} />}
+                  onClick={onRollbackToViewed}
+                >
+                  Riprova da qui
+                </Button>
+              )}
+              {onJumpToLatest && (
+                <Button size="compact-xs" variant="default" onClick={onJumpToLatest}>
+                  Torna live
+                </Button>
+              )}
+            </Group>
+          </Group>
+        </Paper>
+      )}
 
       {/* Interactive Controls (Hint, Takeback, Resign) */}
       {!isGameOver && (
@@ -129,11 +277,11 @@ export const CoachPanel: React.FC<CoachPanelProps> = ({
             color="yellow"
             size="xs"
             leftSection={<IconBulb size={16} />}
-            disabled={!canHint || hintLevel >= maxHintsAllowed}
+            disabled={!canHint || hintLevel >= maxHintsAllowed || isViewingHistory}
             onClick={onRequestHint}
           >
             {hintLevel === 0
-              ? "Suggerimento"
+              ? "Indizio"
               : `Indizio (${hintLevel}/${maxHintsAllowed})`}
           </Button>
 
