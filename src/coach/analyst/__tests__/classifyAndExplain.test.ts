@@ -5,7 +5,7 @@ import {
   detectMaterialSacrifice,
   scoreToMoverWinProb,
 } from "../classifyMove";
-import { explain } from "../explain";
+import { explain, uciPvToSan } from "../explain";
 import { generateHint } from "../hints";
 
 describe("Phase 3 Gate: 15+ Known FEN Positions for classifyMove & explain", () => {
@@ -326,5 +326,46 @@ describe("Phase 3 Gate: 15+ Known FEN Positions for classifyMove & explain", () 
     expect(blackWinProb).toBeGreaterThan(70);
     const whiteWinProb = scoreToMoverWinProb({ cp: -300 }, "white", "white");
     expect(whiteWinProb).toBeLessThan(30);
+  });
+
+  // 21. uciPvToSan converts multi-move UCI PV to SAN
+  it("Position 21: Converts UCI PV sequence to SAN", () => {
+    const startFen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+    const sanList = uciPvToSan(startFen, ["e2e4", "e7e5", "g1f3"]);
+    expect(sanList).toEqual(["e4", "e5", "Nf3"]);
+  });
+
+  // 22. Fork detection on Knight fork (Nc7+ hitting king and rook)
+  it("Position 22: Detects fork on double attack", () => {
+    const fenBefore = "r3k2r/ppp2ppp/2n5/1N1p4/8/8/PPP2PPP/R3K2R w KQkq - 0 1";
+    const fenAfter = "r3k2r/ppN2ppp/2n5/3p4/8/8/PPP2PPP/R3K2R b KQkq - 0 1";
+    const explanation = explain({
+      fenBefore,
+      fenAfter,
+      playedUci: "b5c7",
+      classification: "great",
+      winProbBefore: 60,
+      winProbAfter: 85,
+    });
+    expect(explanation.type).toBe("fork");
+    expect(explanation.involvedSquares).toEqual(["c7"]);
+  });
+
+  // 23. Miss explanation attaches bestArrow and refutationArrow when PV provided
+  it("Position 23: Miss explanation includes bestArrow and refutationArrow", () => {
+    const explanation = explain({
+      fenBefore: "r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4",
+      fenAfter: "r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/2N5/PPPP1PPP/R1B1K1NR b KQkq - 5 4",
+      playedUci: "b1c3",
+      bestUci: "h5f7",
+      refutationPvUci: ["d8e7", "d2d3"],
+      classification: "miss",
+      winProbBefore: 88,
+      winProbAfter: 55,
+    });
+    expect(explanation.type).toBe("missed-tactic");
+    expect(explanation.bestArrow).toEqual({ orig: "h5", dest: "f7" });
+    expect(explanation.refutationArrow).toEqual({ orig: "d8", dest: "e7" });
+    expect(explanation.refutationPvSan).toEqual(["Qe7", "d3"]);
   });
 });

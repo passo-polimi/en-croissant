@@ -1,25 +1,22 @@
 import React from "react";
+import { AreaChart } from "@mantine/charts";
 import {
   Badge,
   Button,
   Card,
   Divider,
-  Grid,
   Group,
   Modal,
   Paper,
-  Progress,
   RingProgress,
   SimpleGrid,
   Stack,
   Text,
-  ThemeIcon,
 } from "@mantine/core";
 import {
-  IconAnalyze,
   IconAward,
-  IconChartBar,
   IconRotateClockwise,
+  IconTargetArrow,
   IconZoomCheck,
 } from "@tabler/icons-react";
 import type { CoachPersona, Mood } from "../personas/types";
@@ -33,19 +30,29 @@ export interface KeyMoment {
   color: "white" | "black";
   classification: MoveClassification;
   explanation: ExplanationResult;
+  /** Tree path to the position right BEFORE this move, for one-click retry */
+  retryBeforePath?: number[];
+}
+
+export interface EvalChartPoint {
+  move: string;
+  eval: number;
+  path: number[];
 }
 
 export interface CoachSummaryProps {
   opened: boolean;
   onClose: () => void;
   coach: CoachPersona;
-  resultTitle: string; // e.g. "Vittoria del Bianco", "Scacco Matto", "Patta"
+  resultTitle: string;
   finalRemarks: string;
   mood?: Mood;
   userAccuracy: number;
   coachAccuracy: number;
   classificationsCount: Record<MoveClassification, number>;
   keyMoments?: KeyMoment[];
+  evalSeries?: EvalChartPoint[];
+  onRetryMoment?: (moment: KeyMoment) => void;
   onAnalyzeGame: () => void;
   onNewGame: () => void;
 }
@@ -61,6 +68,8 @@ export const CoachSummary: React.FC<CoachSummaryProps> = ({
   coachAccuracy,
   classificationsCount,
   keyMoments = [],
+  evalSeries = [],
+  onRetryMoment,
   onAnalyzeGame,
   onNewGame,
 }) => {
@@ -68,12 +77,13 @@ export const CoachSummary: React.FC<CoachSummaryProps> = ({
     switch (cls) {
       case "brilliant":
         return "cyan";
+      case "great":
+        return "blue";
       case "best":
         return "green";
       case "excellent":
-        return "teal";
       case "good":
-        return "blue";
+        return "lime";
       case "book":
         return "yellow";
       case "inaccuracy":
@@ -81,7 +91,6 @@ export const CoachSummary: React.FC<CoachSummaryProps> = ({
       case "mistake":
         return "grape";
       case "blunder":
-        return "red";
       case "miss":
         return "red";
       default:
@@ -97,7 +106,7 @@ export const CoachSummary: React.FC<CoachSummaryProps> = ({
         <Group gap="xs">
           <IconAward size={20} color="var(--mantine-color-yellow-6)" />
           <Text fw={700} size="lg">
-            Riepilogo Partita con il Coach
+            Riepilogo Partita con {coach.displayName}
           </Text>
         </Group>
       }
@@ -110,6 +119,8 @@ export const CoachSummary: React.FC<CoachSummaryProps> = ({
           <Group gap="md" align="flex-start" wrap="nowrap">
             <CoachAvatar
               coachId={coach.id}
+              avatar={coach.avatar}
+              displayName={coach.displayName}
               mood={mood}
               size={64}
               accentColor={coach.accent}
@@ -135,7 +146,7 @@ export const CoachSummary: React.FC<CoachSummaryProps> = ({
               PRECISIONE GIOCATORE
             </Text>
             <RingProgress
-              size={90}
+              size={86}
               roundCaps
               thickness={8}
               sections={[{ value: userAccuracy, color: "blue" }]}
@@ -150,10 +161,10 @@ export const CoachSummary: React.FC<CoachSummaryProps> = ({
 
           <Card withBorder radius="md" p="sm" style={{ textAlign: "center" }}>
             <Text size="xs" c="dimmed" fw={600} mb="xs">
-              PRECISIONE COACH
+              PRECISIONE {coach.displayName.toUpperCase()}
             </Text>
             <RingProgress
-              size={90}
+              size={86}
               roundCaps
               thickness={8}
               sections={[{ value: coachAccuracy, color: "teal" }]}
@@ -167,21 +178,43 @@ export const CoachSummary: React.FC<CoachSummaryProps> = ({
           </Card>
         </SimpleGrid>
 
+        {/* Evaluation Graph */}
+        {evalSeries.length > 1 && (
+          <Card withBorder radius="md" p="sm">
+            <Text fw={600} size="xs" c="dimmed" mb="xs">
+              ANDAMENTO VALUTAZIONE (Bianco + / Nero -)
+            </Text>
+            <AreaChart
+              h={110}
+              data={evalSeries}
+              dataKey="move"
+              series={[{ name: "eval", label: "Valutazione", color: "teal.6" }]}
+              curveType="monotone"
+              withDots={false}
+              withYAxis={false}
+              withXAxis={false}
+              referenceLines={[{ y: 0, color: "gray.5" }]}
+            />
+          </Card>
+        )}
+
         {/* Move Breakdown */}
         <div>
           <Text fw={600} size="sm" mb="xs">
-            Ripartizione delle Mosse
+            Ripartizione delle Tue Mosse
           </Text>
           <Group gap="xs" wrap="wrap">
             {(
               [
                 "brilliant",
+                "great",
                 "best",
                 "excellent",
                 "good",
                 "book",
                 "inaccuracy",
                 "mistake",
+                "miss",
                 "blunder",
               ] as MoveClassification[]
             ).map((cls) => {
@@ -189,7 +222,7 @@ export const CoachSummary: React.FC<CoachSummaryProps> = ({
               return (
                 <Badge
                   key={cls}
-                  size="md"
+                  size="sm"
                   color={getBadgeColor(cls)}
                   variant={count > 0 ? "light" : "outline"}
                 >
@@ -200,11 +233,11 @@ export const CoachSummary: React.FC<CoachSummaryProps> = ({
           </Group>
         </div>
 
-        {/* Key Moments */}
+        {/* Key Moments with optional direct Retry */}
         {keyMoments.length > 0 && (
           <div>
             <Text fw={600} size="sm" mb="xs">
-              Momenti Chiave
+              Momenti Chiave (Errori e Perle)
             </Text>
             <Stack gap="xs">
               {keyMoments.slice(0, 3).map((km, idx) => (
@@ -218,6 +251,20 @@ export const CoachSummary: React.FC<CoachSummaryProps> = ({
                         {km.moveNumber}. {km.san}
                       </Text>
                     </Group>
+                    {onRetryMoment && (
+                      <Button
+                        size="compact-xs"
+                        variant="light"
+                        color="orange"
+                        leftSection={<IconTargetArrow size={12} />}
+                        onClick={() => {
+                          onClose();
+                          onRetryMoment(km);
+                        }}
+                      >
+                        Riprova Mossa
+                      </Button>
+                    )}
                   </Group>
                   <Text size="xs" c="dimmed">
                     {km.explanation.message.it}

@@ -1,5 +1,7 @@
+import type { Key } from "@lichess-org/chessground/types";
 import { Chess, makeSquare, parseUci } from "chessops";
 import { parseFen } from "chessops/fen";
+import { makeSan } from "chessops/san";
 import type { MoveClassification } from "./classifyMove";
 
 export type ExplanationType =
@@ -8,6 +10,7 @@ export type ExplanationType =
   | "hangs-piece"
   | "allows-capture"
   | "missed-tactic"
+  | "fork"
   | "weakens-king"
   | "gives-check"
   | "good-development"
@@ -22,6 +25,10 @@ export interface ExplanationResult {
   };
   involvedSquares?: string[];
   pieceRole?: string;
+  bestSan?: string;
+  refutationPvSan?: string[];
+  refutationArrow?: { orig: Key; dest: Key };
+  bestArrow?: { orig: Key; dest: Key };
 }
 
 export interface MoveContext {
@@ -29,15 +36,56 @@ export interface MoveContext {
   fenAfter: string;
   playedUci: string;
   bestUci?: string;
+  /** Opponent top reply PV UCI moves from fenAfter */
+  refutationPvUci?: string[];
   classification: MoveClassification;
   winProbBefore: number;
   winProbAfter: number;
   evalAfter?: { cp?: number; mate?: number };
 }
 
+const PIECE_VALUES: Record<string, number> = {
+  pawn: 1,
+  knight: 3,
+  bishop: 3,
+  rook: 5,
+  queen: 9,
+  king: 100,
+};
+
 /**
- * Generates structured, localized move explanations based on position features
- * and classification.
+ * Converts a sequence of UCI moves from `fenStart` into human-readable SAN strings.
+ */
+export function uciPvToSan(fenStart: string, pvUci: string[], maxPlies = 3): string[] {
+  const result: string[] = [];
+  try {
+    const setup = parseFen(fenStart).unwrap();
+    const pos = Chess.fromSetup(setup).unwrap();
+    for (const uci of pvUci.slice(0, maxPlies)) {
+      const m = parseUci(uci);
+      if (!m || !pos.isLegal(m)) break;
+      result.push(makeSan(pos, m));
+      pos.play(m);
+    }
+  } catch {
+    // Ignore parse failures
+  }
+  return result;
+}
+
+function uciToArrow(uci?: string): { orig: Key; dest: Key } | undefined {
+  if (!uci || uci.length < 4) return undefined;
+  const m = parseUci(uci);
+  if (!m || !("from" in m) || !("to" in m)) return undefined;
+  return {
+    orig: makeSquare(m.from) as Key,
+    dest: makeSquare(m.to) as Key,
+  };
+}
+
+/**
+ * Generates structured, localized move explanations based on position features,
+ * chessops board analysis, and engine PV lines.
  */
 export function explain(context: MoveContext): ExplanationResult {
   const {
@@ -45,25 +93,39 @@ export function explain(context: MoveContext): ExplanationResult {
     fenAfter,
     playedUci,
     bestUci,
+    refutationPvUci,
     classification,
     winProbBefore,
-    winProbAfter,
     evalAfter,
   } = context;
 
   const move = parseUci(playedUci);
-
-  // Parse positions
   const setupBefore = parseFen(fenBefore).unwrap();
   const posBefore = Chess.fromSetup(setupBefore).unwrap();
-
   const setupAfter = parseFen(fenAfter).unwrap();
   const posAfter = Chess.fromSetup(setupAfter).unwrap();
 
   const fromSquare = move && "from" in move ? makeSquare(move.from) : undefined;
   const toSquare = move && "to" in move ? makeSquare(move.to) : undefined;
   const movingPiece = move && "from" in move ? posBefore.board.get(move.from) : undefined;
-  const targetPiece = move && "to" in move ? posBefore.board.get(move.to) : undefined;
+
+  // Convert bestUci and refutation PV into SAN for readable explanations
+  let bestSan: string | undefined;
+  if (bestUci) {
+    const bestMove = parseUci(bestUci);
+    if (bestMove && posBefore.isLegal(bestMove)) {
+      bestSan = makeSan(posBefore, bestMove);
+    }
+  }
+  const refutationPvSan = refutationPvUci ? uciPvToSan(fenAfter, refutationPvUci, 3) : [];
+  const bestArrow = uciToArrow(bestUci);
+  const refutationArrow = uciToArrow(refutationPvUci?.[0]);
+
+  const bestLabel = bestSan && bestUci ? `${bestSan} (${bestUci})` : (bestUci ?? "");
+  const pvSuffixIt =
+    refutationPvSan.length > 0 ? ` L'avversario può rispondere con ${refutationPvSan.join(" ")}.` : "";
+  const pvSuffixEn =
+    refutationPvSan.length > 0 ? ` Opponent can reply with ${refutationPvSan.join(" ")}.` : "";
 
   // 1. Delivers Mate
   if (posAfter.isCheckmate()) {
@@ -74,25 +136,87 @@ export function explain(context: MoveContext): ExplanationResult {
         en: "Checkmate! Game finishes with an impeccable victory.",
       },
       involvedSquares: toSquare ? [toSquare] : undefined,
+      bestSan,
+      refutationPvSan,
+      bestArrow,
+      refutationArrow,
     };
   }
 
-  // 2. Allows Mate (Mover blunder allowing opponent to force checkmate)
+  // 2. Allows Mate
   if (evalAfter?.mate !== undefined && evalAfter.mate < 0) {
     const mateDistance = Math.abs(evalAfter.mate);
     return {
       type: "allows-mate",
       message: {
-        it: `Attenzione: questa mossa permette all'avversario uno scacco matto forzato in ${mateDistance}!`,
-        en: `Watch out: this move allows the opponent a forced checkmate in ${mateDistance}!`,
+        it: `Attenzione: questa mossa permette all'avversario uno scacco matto forzato in ${mateDistance}!${pvSuffixIt}`,
+        en: `Watch out: this move allows the opponent a forced checkmate in ${mateDistance}!${pvSuffixEn}`,
       },
       involvedSquares: toSquare ? [toSquare] : undefined,
+      bestSan,
+      refutationPvSan,
+      bestArrow,
+      refutationArrow,
     };
   }
 
-  // 2. Gives Check
+  // 3. Fork detection on strong tactical moves (checked before generic check)
+  if (
+    move &&
+    "to" in move &&
+    movingPiece &&
+    (classification === "brilliant" ||
+      classification === "great" ||
+      classification === "best" ||
+      classification === "excellent")
+  ) {
+    const movedVal = PIECE_VALUES[movingPiece.role] ?? 1;
+    const enemyColor = posBefore.turn === "white" ? "black" : "white";
+    let valuableTargets = 0;
+    const hyp = posAfter.clone();
+    hyp.turn = posBefore.turn;
+    const pseudoDests = hyp.allDests().get(move.to);
+    if (pseudoDests) {
+      for (const sq of pseudoDests) {
+        const target = posAfter.board.get(sq);
+        if (target && target.color === enemyColor) {
+          const tVal = PIECE_VALUES[target.role] ?? 1;
+          if (
+            tVal >= movedVal ||
+            target.role === "king" ||
+            target.role === "queen" ||
+            target.role === "rook"
+          ) {
+            valuableTargets++;
+          }
+        }
+      }
+    }
+    if (valuableTargets >= 2) {
+      return {
+        type: "fork",
+        message: {
+          it: `Ottimo doppio attacco da ${toSquare}: metti pressione su più pezzi avversari contemporaneamente!`,
+          en: `Great double attack from ${toSquare}: pressuring multiple enemy pieces at once!`,
+        },
+        involvedSquares: toSquare ? [toSquare] : undefined,
+        pieceRole: movingPiece.role,
+        bestSan,
+        refutationPvSan,
+        bestArrow,
+        refutationArrow,
+      };
+    }
+  }
+
+  // 4. Gives Check on good/best/great moves
   if (posAfter.isCheck()) {
-    if (classification === "best" || classification === "excellent" || classification === "good") {
+    if (
+      classification === "best" ||
+      classification === "great" ||
+      classification === "excellent" ||
+      classification === "good"
+    ) {
       return {
         type: "gives-check",
         message: {
@@ -101,17 +225,20 @@ export function explain(context: MoveContext): ExplanationResult {
         },
         involvedSquares: toSquare ? [toSquare] : undefined,
         pieceRole: movingPiece?.role,
+        bestSan,
+        refutationPvSan,
+        bestArrow,
+        refutationArrow,
       };
     }
   }
 
-  // 3. Hangs Piece (Blunder or Mistake where played piece is undefended or given away)
+  // 4. Hangs Piece (blunder or mistake leaving moved piece attacked)
   if (
     (classification === "blunder" || classification === "mistake") &&
     move &&
     "to" in move
   ) {
-    // Check if the destination square is attacked by opponent
     const opponentDests = posAfter.allDests();
     let isAttacked = false;
     for (const [_, destSet] of opponentDests) {
@@ -125,53 +252,79 @@ export function explain(context: MoveContext): ExplanationResult {
       return {
         type: "hangs-piece",
         message: {
-          it: `Questa mossa lascia il pezzo (${movingPiece.role}) indifeso su ${toSquare}.`,
-          en: `This move hangs the piece (${movingPiece.role}) on ${toSquare}.`,
+          it: `Questa mossa lascia il pezzo (${movingPiece.role}) indifeso su ${toSquare}.${pvSuffixIt}`,
+          en: `This move hangs the piece (${movingPiece.role}) on ${toSquare}.${pvSuffixEn}`,
         },
         involvedSquares: [toSquare!],
         pieceRole: movingPiece.role,
+        bestSan,
+        refutationPvSan,
+        bestArrow,
+        refutationArrow,
       };
     }
   }
 
-  // 4. Missed Tactic (Player blundered away a winning position)
+  // 5. Missed Tactic (Miss ⊗ or blunder/mistake when winning >= 60%)
   if (
-    (classification === "blunder" || classification === "mistake") &&
-    winProbBefore >= 60.0 &&
+    (classification === "miss" ||
+      ((classification === "blunder" || classification === "mistake") &&
+        winProbBefore >= 60.0)) &&
     bestUci
   ) {
     return {
       type: "missed-tactic",
       message: {
-        it: `C'era un'opportunità tattica importante con ${bestUci}, ma purtroppo è sfuggita.`,
-        en: `There was a key tactical opportunity with ${bestUci}, but it was missed.`,
+        it: `C'era un'opportunità tattica importante con ${bestLabel}, ma purtroppo è sfuggita.`,
+        en: `There was a key tactical opportunity with ${bestLabel}, but it was missed.`,
       },
       involvedSquares: bestUci.length >= 4 ? [bestUci.slice(0, 2), bestUci.slice(2, 4)] : undefined,
+      bestSan,
+      refutationPvSan,
+      bestArrow,
+      refutationArrow,
     };
   }
 
-  // 5. Weakens King (e.g. pushing f2/f7 pawns or damaging king cover)
+  // 7. Weakens King
   if (
     movingPiece?.role === "pawn" &&
-    (fromSquare === "f2" || fromSquare === "f7" || fromSquare === "g2" || fromSquare === "g7") &&
-    (classification === "inaccuracy" || classification === "mistake" || classification === "blunder")
+    (fromSquare === "f2" ||
+      fromSquare === "f7" ||
+      fromSquare === "g2" ||
+      fromSquare === "g7") &&
+    (classification === "inaccuracy" ||
+      classification === "mistake" ||
+      classification === "blunder")
   ) {
     return {
       type: "weakens-king",
       message: {
-        it: `Avanzare il pedone in ${toSquare} indebolisce le diagonali e la sicurezza del re.`,
-        en: `Advancing the pawn to ${toSquare} weakens the diagonals and your king's safety.`,
+        it: `Avanzare il pedone in ${toSquare} indebolisce le diagonali e la sicurezza del re.${pvSuffixIt}`,
+        en: `Advancing the pawn to ${toSquare} weakens the diagonals and your king's safety.${pvSuffixEn}`,
       },
       involvedSquares: [toSquare!],
       pieceRole: "pawn",
+      bestSan,
+      refutationPvSan,
+      bestArrow,
+      refutationArrow,
     };
   }
 
-  // 6. Center Control (e4, d4, e5, d5, c4, c5)
+  // 8. Center Control
   if (
     movingPiece?.role === "pawn" &&
-    (toSquare === "e4" || toSquare === "d4" || toSquare === "e5" || toSquare === "d5" || toSquare === "c4" || toSquare === "c5") &&
-    (classification === "best" || classification === "excellent" || classification === "good" || classification === "book")
+    (toSquare === "e4" ||
+      toSquare === "d4" ||
+      toSquare === "e5" ||
+      toSquare === "d5" ||
+      toSquare === "c4" ||
+      toSquare === "c5") &&
+    (classification === "best" ||
+      classification === "excellent" ||
+      classification === "good" ||
+      classification === "book")
   ) {
     return {
       type: "controlled-center",
@@ -181,13 +334,20 @@ export function explain(context: MoveContext): ExplanationResult {
       },
       involvedSquares: [toSquare!],
       pieceRole: "pawn",
+      bestSan,
+      refutationPvSan,
+      bestArrow,
+      refutationArrow,
     };
   }
 
-  // 7. Good Development
+  // 9. Good Development
   if (
     (movingPiece?.role === "knight" || movingPiece?.role === "bishop") &&
-    (classification === "best" || classification === "excellent" || classification === "good" || classification === "book")
+    (classification === "best" ||
+      classification === "excellent" ||
+      classification === "good" ||
+      classification === "book")
   ) {
     return {
       type: "good-development",
@@ -197,10 +357,14 @@ export function explain(context: MoveContext): ExplanationResult {
       },
       involvedSquares: [toSquare!],
       pieceRole: movingPiece.role,
+      bestSan,
+      refutationPvSan,
+      bestArrow,
+      refutationArrow,
     };
   }
 
-  // 8. Generic fallbacks
+  // 10. Generic fallbacks
   switch (classification) {
     case "brilliant":
       return {
@@ -209,6 +373,22 @@ export function explain(context: MoveContext): ExplanationResult {
           it: "Mossa brillante! Un sacrificio impeccabile che ribalta la partita a tuo favore.",
           en: "Brilliant move! A stunning sacrifice giving you a decisive upper hand.",
         },
+        bestSan,
+        refutationPvSan,
+        bestArrow,
+        refutationArrow,
+      };
+    case "great":
+      return {
+        type: "generic",
+        message: {
+          it: "Grande mossa! Era l'unica continuazione precisa per mantenere il controllo.",
+          en: "Great move! That was the only precise continuation to keep control.",
+        },
+        bestSan,
+        refutationPvSan,
+        bestArrow,
+        refutationArrow,
       };
     case "best":
       return {
@@ -217,6 +397,10 @@ export function explain(context: MoveContext): ExplanationResult {
           it: "La mossa migliore sulla scacchiera: precisa, solida ed efficace.",
           en: "The best move on the board: precise, solid, and effective.",
         },
+        bestSan,
+        refutationPvSan,
+        bestArrow,
+        refutationArrow,
       };
     case "excellent":
       return {
@@ -225,6 +409,10 @@ export function explain(context: MoveContext): ExplanationResult {
           it: "Mossa eccellente: mantiene pienamente il controllo della posizione.",
           en: "Excellent move: keeps full control of the position.",
         },
+        bestSan,
+        refutationPvSan,
+        bestArrow,
+        refutationArrow,
       };
     case "good":
       return {
@@ -233,30 +421,46 @@ export function explain(context: MoveContext): ExplanationResult {
           it: "Buona continuazione: una scelta pratica e ragionevole.",
           en: "Good continuation: a practical and sensible choice.",
         },
+        bestSan,
+        refutationPvSan,
+        bestArrow,
+        refutationArrow,
       };
     case "inaccuracy":
       return {
         type: "generic",
         message: {
-          it: "Una piccola imprecisione che cede un filo di iniziativa all'avversario.",
-          en: "A slight inaccuracy giving some initiative to your opponent.",
+          it: `Una piccola imprecisione${bestSan ? `: era più incisiva ${bestSan}` : ""}.`,
+          en: `A slight inaccuracy${bestSan ? `: ${bestSan} was sharper` : ""}.`,
         },
+        bestSan,
+        refutationPvSan,
+        bestArrow,
+        refutationArrow,
       };
     case "mistake":
       return {
         type: "generic",
         message: {
-          it: "Un errore che compromette la stabilità della tua posizione.",
-          en: "A mistake compromising the stability of your position.",
+          it: `Un errore che compromette la posizione.${bestSan ? ` Meglio era ${bestSan}.` : ""}${pvSuffixIt}`,
+          en: `A mistake compromising your position.${bestSan ? ` ${bestSan} was better.` : ""}${pvSuffixEn}`,
         },
+        bestSan,
+        refutationPvSan,
+        bestArrow,
+        refutationArrow,
       };
     case "blunder":
       return {
         type: "generic",
         message: {
-          it: "Una svista grave che sposta nettamente il vantaggio all'avversario.",
-          en: "A serious blunder handing a major advantage to the opponent.",
+          it: `Una svista grave che sposta nettamente il vantaggio.${bestSan ? ` Era necessario giocare ${bestSan}.` : ""}${pvSuffixIt}`,
+          en: `A serious blunder swinging the advantage.${bestSan ? ` You needed ${bestSan}.` : ""}${pvSuffixEn}`,
         },
+        bestSan,
+        refutationPvSan,
+        bestArrow,
+        refutationArrow,
       };
     case "book":
       return {
@@ -265,6 +469,10 @@ export function explain(context: MoveContext): ExplanationResult {
           it: "Mossa da libro: linea teorica ben conosciuta e consolidata.",
           en: "Book move: a well-established theoretical line.",
         },
+        bestSan,
+        refutationPvSan,
+        bestArrow,
+        refutationArrow,
       };
     default:
       return {
@@ -273,6 +481,10 @@ export function explain(context: MoveContext): ExplanationResult {
           it: "Mossa registrata correttamente.",
           en: "Move recorded cleanly.",
         },
+        bestSan,
+        refutationPvSan,
+        bestArrow,
+        refutationArrow,
       };
   }
 }
