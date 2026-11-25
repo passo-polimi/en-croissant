@@ -162,7 +162,22 @@ export function getBookMoveDetailed(
     for (const key of whiteKeyCandidates) {
       const bookSanLine = openings.asBlack[key];
       if (bookSanLine && bookSanLine.length > 0) {
-        const ucis = replaySanToUcis(bookSanLine);
+        let ucis = replaySanToUcis(bookSanLine);
+        if (ucis[0] !== firstWhiteUci) {
+          const firstSan =
+            firstWhiteUci === "e2e4"
+              ? "e4"
+              : firstWhiteUci === "d2d4"
+                ? "d4"
+                : firstWhiteUci === "c2c4"
+                  ? "c4"
+                  : firstWhiteUci === "g1f3"
+                    ? "Nf3"
+                    : undefined;
+          if (firstSan) {
+            ucis = replaySanToUcis([firstSan, ...bookSanLine]);
+          }
+        }
         if (currentPly < ucis.length) {
           let match = true;
           for (let i = 0; i < currentPly; i++) {
