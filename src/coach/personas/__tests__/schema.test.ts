@@ -1,10 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { aurelioPersona } from "../packs/aurelio";
+import { gothamchessPersona } from "../packs/gothamchess";
 import { lampoPersona } from "../packs/lampo";
 import { professorePersona } from "../packs/professore";
 import { coachPersonaSchema } from "../types";
 
 describe("Coach Persona Schema Validation", () => {
+  it("validates GothamChess built-in pack successfully", () => {
+    const result = coachPersonaSchema.safeParse(gothamchessPersona);
+    expect(result.success).toBe(true);
+  });
+
   it("validates Aurelio built-in pack successfully", () => {
     const result = coachPersonaSchema.safeParse(aurelioPersona);
     expect(result.success).toBe(true);
@@ -30,7 +36,12 @@ describe("Coach Persona Schema Validation", () => {
       "game_loss",
     ] as const;
 
-    const packs = [aurelioPersona, lampoPersona, professorePersona];
+    const packs = [
+      gothamchessPersona,
+      aurelioPersona,
+      lampoPersona,
+      professorePersona,
+    ];
 
     for (const pack of packs) {
       for (const voice of pack.voices) {

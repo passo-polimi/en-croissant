@@ -110,15 +110,23 @@ export class CommentaryEngine {
       case "game_start":
         return "happy";
 
+      case "move_brilliant":
+      case "sacrifice_rook":
+        return "surprised";
+
+      case "move_great":
       case "move_best":
       case "move_good":
+      case "move_book":
         return coach.id === "aurelio" ? "proud" : "happy";
 
       case "move_inaccuracy":
+      case "long_think":
         return "thinking";
 
       case "move_mistake":
-        return coach.id === "lampo" ? "surprised" : "worried";
+      case "move_miss":
+        return coach.id === "lampo" || coach.id === "gothamchess" ? "surprised" : "worried";
 
       case "move_blunder":
         return "worried";

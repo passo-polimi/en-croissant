@@ -1,15 +1,17 @@
 import { aurelioPersona } from "./packs/aurelio";
+import { gothamchessPersona } from "./packs/gothamchess";
 import { lampoPersona } from "./packs/lampo";
 import { professorePersona } from "./packs/professore";
 import { coachPersonaSchema, type CoachPersona } from "./types";
 
 export const BUILTIN_COACHES: CoachPersona[] = [
+  gothamchessPersona,
   aurelioPersona,
   lampoPersona,
   professorePersona,
 ];
 
-export const DEFAULT_COACH_ID = "aurelio";
+export const DEFAULT_COACH_ID = "gothamchess";
 
 /**
  * Validates any raw object against the CoachPersona Zod schema.
@@ -55,7 +57,7 @@ export function mergeCoachPersonas(
 }
 
 /**
- * Retrieves a coach by ID from the merged registry, defaulting to Aurelio if not found.
+ * Retrieves a coach by ID from the merged registry, defaulting to GothamChess if not found.
  */
 export function getCoachById(
   id: string,
@@ -63,5 +65,5 @@ export function getCoachById(
 ): CoachPersona {
   const all = mergeCoachPersonas(userPacks);
   const found = all.find((c) => c.id === id);
-  return found ?? aurelioPersona;
+  return found ?? gothamchessPersona;
 }

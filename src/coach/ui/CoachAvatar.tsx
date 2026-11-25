@@ -1,11 +1,13 @@
 import React from "react";
-import type { Mood } from "../personas/types";
+import type { CoachAvatar as CoachAvatarConfig, Mood } from "../personas/types";
 
 export interface CoachAvatarProps {
   coachId: string;
   mood?: Mood;
   size?: number;
   accentColor?: string;
+  avatar?: CoachAvatarConfig;
+  displayName?: string;
 }
 
 export const CoachAvatar: React.FC<CoachAvatarProps> = ({
@@ -13,8 +15,35 @@ export const CoachAvatar: React.FC<CoachAvatarProps> = ({
   mood = "neutral",
   size = 72,
   accentColor = "#3b82f6",
+  avatar,
+  displayName,
 }) => {
-  // Common facial feature helpers based on mood
+  if (avatar && (avatar.kind === "image" || avatar.kind === "dataUrl")) {
+    const moodSrc = avatar.moods?.[mood] ?? avatar.src;
+    return (
+      <div
+        style={{
+          width: size,
+          height: size,
+          display: "inline-flex",
+          alignItems: "center",
+          justifyContent: "center",
+          borderRadius: "50%",
+          boxShadow: `0 0 0 3px ${accentColor}55`,
+          background: "var(--mantine-color-body, #1e1d1a)",
+          overflow: "hidden",
+          flexShrink: 0,
+        }}
+      >
+        <img
+          src={moodSrc}
+          alt={displayName ?? coachId}
+          style={{ width: "100%", height: "100%", objectFit: "cover" }}
+        />
+      </div>
+    );
+  }
+
   const renderMouth = () => {
     switch (mood) {
       case "happy":
@@ -79,10 +108,25 @@ export const CoachAvatar: React.FC<CoachAvatarProps> = ({
     }
   };
 
-  // Specific coach character accessories
   const renderAccessories = () => {
+    if (coachId === "gothamchess") {
+      return (
+        <>
+          {/* Styled dark hair & hoodie collar + modern rectangular glasses + mini rook badge */}
+          <path
+            d="M 24 44 C 22 22, 78 20, 76 44 C 72 28, 56 26, 48 28 C 36 24, 26 32, 24 44 Z"
+            fill="#1f2937"
+          />
+          <rect x="31" y="42" width="16" height="12" rx="3" fill="none" stroke="#111827" strokeWidth="2.6" />
+          <rect x="53" y="42" width="16" height="12" rx="3" fill="none" stroke="#111827" strokeWidth="2.6" />
+          <line x1="47" y1="47" x2="53" y2="47" stroke="#111827" strokeWidth="2.4" />
+          <path d="M 28 84 Q 50 78 72 84 L 78 98 L 22 98 Z" fill="#111827" />
+          {/* Subtle red accent tie/emblem */}
+          <path d="M 46 84 L 54 84 L 53 91 L 47 91 Z" fill="#ef4444" />
+        </>
+      );
+    }
     if (coachId === "aurelio") {
-      // Elegant beard and hair
       return (
         <>
           <path d="M 28 42 C 24 24, 76 24, 72 42 C 78 32, 68 20, 50 20 C 32 20, 22 32, 28 42 Z" fill="#9ca3af" />
@@ -91,7 +135,6 @@ export const CoachAvatar: React.FC<CoachAvatarProps> = ({
       );
     }
     if (coachId === "lampo") {
-      // Spiky dynamic hair + lightning headband
       return (
         <>
           <path d="M 26 40 L 32 22 L 42 30 L 50 16 L 58 30 L 68 22 L 74 40 Z" fill="#d97706" />
@@ -100,23 +143,22 @@ export const CoachAvatar: React.FC<CoachAvatarProps> = ({
       );
     }
     if (coachId === "professore") {
-      // Glasses & bow tie
       return (
         <>
-          {/* Hair */}
           <path d="M 28 40 C 26 26, 74 26, 72 40 C 70 25, 30 25, 28 40 Z" fill="#4b5563" />
-          {/* Round glasses */}
           <circle cx="40" cy="48" r="8" fill="none" stroke="#1f2937" strokeWidth="2.5" />
           <circle cx="60" cy="48" r="8" fill="none" stroke="#1f2937" strokeWidth="2.5" />
           <line x1="48" y1="48" x2="52" y2="48" stroke="#1f2937" strokeWidth="2.5" />
-          {/* Bow tie */}
           <polygon points="45,86 55,86 50,83" fill="#10b981" />
           <polygon points="42,82 50,85 42,88" fill="#059669" />
           <polygon points="58,82 50,85 58,88" fill="#059669" />
         </>
       );
     }
-    return null;
+    // Generic custom SVG coach fallback
+    return (
+      <path d="M 28 42 C 26 24, 74 24, 72 42 C 70 26, 30 26, 28 42 Z" fill={accentColor} opacity="0.85" />
+    );
   };
 
   return (
@@ -132,6 +174,7 @@ export const CoachAvatar: React.FC<CoachAvatarProps> = ({
         background: "var(--mantine-color-body, #ffffff)",
         overflow: "hidden",
         position: "relative",
+        flexShrink: 0,
       }}
     >
       <svg
@@ -142,25 +185,12 @@ export const CoachAvatar: React.FC<CoachAvatarProps> = ({
           transition: "transform 0.2s ease-out",
         }}
       >
-        {/* Background circle gradient */}
         <circle cx="50" cy="50" r="48" fill={`${accentColor}18`} />
-
-        {/* Neck */}
         <rect x="44" y="70" width="12" height="15" fill="#fcd34d" rx="4" />
-
-        {/* Head */}
         <circle cx="50" cy="52" r="26" fill="#fde68a" />
-
-        {/* Accessories / Hair */}
         {renderAccessories()}
-
-        {/* Eyes */}
         {renderEyes()}
-
-        {/* Nose */}
         <circle cx="50" cy="58" r="1.5" fill="#d97706" />
-
-        {/* Mouth */}
         {renderMouth()}
       </svg>
     </div>

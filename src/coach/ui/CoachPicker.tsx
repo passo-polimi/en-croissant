@@ -2,7 +2,6 @@ import React from "react";
 import {
   Badge,
   Card,
-  Grid,
   Group,
   Progress,
   SimpleGrid,
@@ -26,7 +25,7 @@ export const CoachPicker: React.FC<CoachPickerProps> = ({
   onSelectCoach,
 }) => {
   return (
-    <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="md">
+    <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
       {coaches.map((coach) => {
         const isSelected = coach.id === selectedCoachId;
 
@@ -47,21 +46,39 @@ export const CoachPicker: React.FC<CoachPickerProps> = ({
                 : undefined,
             }}
           >
-            <Stack gap="sm">
-              {/* Header with Avatar and Selection Check */}
+            <Stack gap="xs">
               <Group justify="space-between" align="flex-start" wrap="nowrap">
-                <Group gap="sm" wrap="nowrap">
+                <Group gap="sm" wrap="nowrap" style={{ minWidth: 0 }}>
                   <CoachAvatar
                     coachId={coach.id}
-                    size={64}
+                    avatar={coach.avatar}
+                    displayName={coach.displayName}
+                    size={58}
                     accentColor={coach.accent}
                   />
-                  <Stack gap={2}>
-                    <Text fw={700} size="md">
-                      {coach.displayName}
-                    </Text>
-                    <Badge size="xs" variant="light" color="gray">
-                      Elo {coach.elo.min} - {coach.elo.max}
+                  <Stack gap={2} style={{ minWidth: 0 }}>
+                    <Group gap={6} wrap="nowrap">
+                      {coach.badge && (
+                        <Badge size="xs" color="red" variant="filled">
+                          {coach.badge}
+                        </Badge>
+                      )}
+                      <Text fw={700} size="md" truncate>
+                        {coach.displayName}
+                      </Text>
+                      {coach.isCustom && (
+                        <Badge size="xs" color="teal" variant="light">
+                          Locale
+                        </Badge>
+                      )}
+                    </Group>
+                    {coach.subtitle && (
+                      <Text size="xs" c="dimmed" truncate>
+                        {coach.subtitle}
+                      </Text>
+                    )}
+                    <Badge size="xs" variant="light" color="gray" w="fit-content">
+                      Elo {coach.elo.min} – {coach.elo.max}
                     </Badge>
                   </Stack>
                 </Group>
@@ -78,22 +95,19 @@ export const CoachPicker: React.FC<CoachPickerProps> = ({
                 )}
               </Group>
 
-              {/* Tagline */}
               <Text size="xs" c="dimmed" lineClamp={2} style={{ minHeight: "32px" }}>
                 {coach.tagline}
               </Text>
 
-              {/* Tags */}
               <Group gap={4}>
-                {coach.tags.map((tag) => (
+                {coach.tags.slice(0, 4).map((tag) => (
                   <Badge key={tag} size="xs" variant="outline" radius="sm">
                     {tag}
                   </Badge>
                 ))}
               </Group>
 
-              {/* Style Bars */}
-              <Stack gap={6} mt="xs">
+              <Stack gap={5} mt={4}>
                 <div>
                   <Group justify="space-between" mb={2}>
                     <Text size="xs" c="dimmed">

@@ -1,56 +1,13 @@
-import { Chess, makeUci, parseUci } from "chessops";
+import { Chess, makeUci } from "chessops";
 import { parseSan } from "chessops/san";
-import type { CoachOpenings } from "../personas/types";
+import type { CoachOpenings, OpeningLine } from "../personas/types";
 
-/**
- * Checks if the current move history matches the coach's opening repertoire.
- * Returns the candidate book move in UCI format, or null if off-book.
- */
-export function getBookMove(
-  moveHistoryUci: string[],
-  openings?: CoachOpenings,
-  coachColor: "white" | "black" = "white"
-): string | null {
-  if (!openings) return null;
+export interface BookLookupResult {
+  uci: string;
+  openingName?: string;
+}
 
-  const currentPly = moveHistoryUci.length;
-
-  // Determine line to follow
-  let bookSanLine: string[] | undefined;
-
-  if (coachColor === "white") {
-    // Coach is White: plies 0, 2, 4, etc.
-    if (currentPly % 2 !== 0) return null; // Not White's turn
-    bookSanLine = openings.asWhite;
-  } else {
-    // Coach is Black: plies 1, 3, 5, etc.
-    if (currentPly % 2 !== 1) return null; // Not Black's turn
-    if (openings.asBlack && moveHistoryUci.length >= 1) {
-      // Determine what White played first
-      const firstWhiteMove = moveHistoryUci[0];
-      // Convert to SAN e.g. "e4", "d4", "c4", "Nf3"
-      const tempPos = Chess.default();
-      const m = parseUci(firstWhiteMove);
-      if (m) {
-        if (openings.asBlack[firstWhiteMove]) {
-          bookSanLine = openings.asBlack[firstWhiteMove];
-        } else {
-          // Check common first move SANs
-          if (firstWhiteMove === "e2e4" && openings.asBlack["e4"]) {
-            bookSanLine = openings.asBlack["e4"];
-          } else if (firstWhiteMove === "d2d4" && openings.asBlack["d4"]) {
-            bookSanLine = openings.asBlack["d4"];
-          } else if (openings.asBlack["default"]) {
-            bookSanLine = openings.asBlack["default"];
-          }
-        }
-      }
-    }
-  }
-
-  if (!bookSanLine || bookSanLine.length === 0) return null;
-
-  // Replay book SAN line on a clean board to verify match with moveHistoryUci
+function replaySanToUcis(bookSanLine: string[]): string[] {
   const pos = Chess.default();
   const bookUcis: string[] = [];
 
@@ -60,18 +17,177 @@ export function getBookMove(
     bookUcis.push(makeUci(move));
     pos.play(move);
   }
+  return bookUcis;
+}
 
-  // Check if current history is a strict prefix of book moves
-  for (let i = 0; i < currentPly; i++) {
-    if (bookUcis[i] !== moveHistoryUci[i]) {
-      return null; // Deviated from book
+function findMatchingLines(
+  moveHistoryUci: string[],
+  candidates: OpeningLine[]
+): Array<{ uci: string; name: string; weight: number }> {
+  const currentPly = moveHistoryUci.length;
+  const matches: Array<{ uci: string; name: string; weight: number }> = [];
+
+  for (const line of candidates) {
+    const ucis = replaySanToUcis(line.moves);
+    if (currentPly >= ucis.length) continue;
+
+    let prefixOk = true;
+    for (let i = 0; i < currentPly; i++) {
+      if (ucis[i] !== moveHistoryUci[i]) {
+        prefixOk = false;
+        break;
+      }
+    }
+
+    if (prefixOk) {
+      matches.push({
+        uci: ucis[currentPly],
+        name: line.name,
+        weight: line.weight ?? 1,
+      });
     }
   }
 
-  // Return the next book move if available
-  if (currentPly < bookUcis.length) {
-    return bookUcis[currentPly];
+  return matches;
+}
+
+function pickWeightedMatch(
+  matches: Array<{ uci: string; name: string; weight: number }>,
+  rng: () => number
+): BookLookupResult | null {
+  if (matches.length === 0) return null;
+  if (matches.length === 1) {
+    return { uci: matches[0].uci, openingName: matches[0].name };
+  }
+
+  const totalWeight = matches.reduce((sum, m) => sum + m.weight, 0);
+  let target = rng() * totalWeight;
+  for (const match of matches) {
+    target -= match.weight;
+    if (target <= 0) {
+      return { uci: match.uci, openingName: match.name };
+    }
+  }
+  return { uci: matches[0].uci, openingName: matches[0].name };
+}
+
+/**
+ * Checks if the current move history matches the coach's opening repertoire
+ * (supporting both legacy single-line `asWhite`/`asBlack` and weighted multi-line
+ * `asWhiteLines`/`asBlackLines`). Returns next book move in UCI + optional opening name.
+ */
+export function getBookMoveDetailed(
+  moveHistoryUci: string[],
+  openings?: CoachOpenings,
+  coachColor: "white" | "black" = "white",
+  rng: () => number = Math.random
+): BookLookupResult | null {
+  if (!openings) return null;
+  const currentPly = moveHistoryUci.length;
+
+  if (coachColor === "white") {
+    if (currentPly % 2 !== 0) return null;
+
+    if (openings.asWhiteLines && openings.asWhiteLines.length > 0) {
+      const matches = findMatchingLines(moveHistoryUci, openings.asWhiteLines);
+      if (matches.length > 0) {
+        return pickWeightedMatch(matches, rng);
+      }
+    }
+
+    if (openings.asWhite && openings.asWhite.length > 0) {
+      const ucis = replaySanToUcis(openings.asWhite);
+      if (currentPly < ucis.length) {
+        let match = true;
+        for (let i = 0; i < currentPly; i++) {
+          if (ucis[i] !== moveHistoryUci[i]) {
+            match = false;
+            break;
+          }
+        }
+        if (match) return { uci: ucis[currentPly] };
+      }
+    }
+    return null;
+  }
+
+  // Coach is Black (plies 1, 3, 5...)
+  if (currentPly % 2 !== 1 || moveHistoryUci.length < 1) return null;
+  const firstWhiteUci = moveHistoryUci[0];
+  const whiteKeyCandidates = [
+    firstWhiteUci,
+    firstWhiteUci === "e2e4" ? "e4" : undefined,
+    firstWhiteUci === "d2d4" ? "d4" : undefined,
+    firstWhiteUci === "c2c4" ? "c4" : undefined,
+    firstWhiteUci === "g1f3" ? "Nf3" : undefined,
+    "default",
+  ].filter((k): k is string => !!k);
+
+  if (openings.asBlackLines) {
+    for (const key of whiteKeyCandidates) {
+      const lines = openings.asBlackLines[key];
+      if (lines && lines.length > 0) {
+        // Notice: `asBlackLines` stores Black responses starting AFTER White's first move or full line.
+        // Normalize both: if line starts with Black move (e.g. "c6"), prepend White's first move when checking!
+        const normalizedLines: OpeningLine[] = lines.map((l) => {
+          const testReplay = replaySanToUcis(l.moves);
+          if (testReplay[0] === firstWhiteUci) {
+            return l;
+          }
+          // Line starts with Black's reply: reconstruct first White SAN from UCI
+          const p = Chess.default();
+          const firstSan =
+            firstWhiteUci === "e2e4"
+              ? "e4"
+              : firstWhiteUci === "d2d4"
+                ? "d4"
+                : firstWhiteUci === "c2c4"
+                  ? "c4"
+                  : firstWhiteUci === "g1f3"
+                    ? "Nf3"
+                    : undefined;
+          if (!firstSan || !parseSan(p, firstSan)) return l;
+          return { ...l, moves: [firstSan, ...l.moves] };
+        });
+
+        const matches = findMatchingLines(moveHistoryUci, normalizedLines);
+        if (matches.length > 0) {
+          return pickWeightedMatch(matches, rng);
+        }
+      }
+    }
+  }
+
+  if (openings.asBlack) {
+    for (const key of whiteKeyCandidates) {
+      const bookSanLine = openings.asBlack[key];
+      if (bookSanLine && bookSanLine.length > 0) {
+        const ucis = replaySanToUcis(bookSanLine);
+        if (currentPly < ucis.length) {
+          let match = true;
+          for (let i = 0; i < currentPly; i++) {
+            if (ucis[i] !== moveHistoryUci[i]) {
+              match = false;
+              break;
+            }
+          }
+          if (match) return { uci: ucis[currentPly] };
+        }
+      }
+    }
   }
 
   return null;
+}
+
+/**
+ * Legacy helper returning just the UCI string or null.
+ */
+export function getBookMove(
+  moveHistoryUci: string[],
+  openings?: CoachOpenings,
+  coachColor: "white" | "black" = "white",
+  rng: () => number = Math.random
+): string | null {
+  return getBookMoveDetailed(moveHistoryUci, openings, coachColor, rng)?.uci ?? null;
 }
