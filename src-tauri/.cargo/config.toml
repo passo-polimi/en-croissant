@@ -1,0 +1,3 @@
+[target.aarch64-linux-android]
+# Enable ARMv8.2+ FP16 for candle-core / gemm-f16 Vision inference (ChessQLite).
+rustflags = ["-C", "target-feature=+fp16"]

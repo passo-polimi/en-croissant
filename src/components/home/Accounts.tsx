@@ -81,8 +81,8 @@ function Accounts() {
   }
 
   async function onLichessAuthentication(token: string) {
-    const player = sessionStorage.getItem("lichess_player_alias") || "";
-    sessionStorage.removeItem("lichess_player_alias");
+    const player = localStorage.getItem("lichess_player_alias") || "";
+    localStorage.removeItem("lichess_player_alias");
     const account = await getLichessAccount({ token });
     if (!account) return;
     const username = account.username;
@@ -92,7 +92,7 @@ function Accounts() {
 
   async function addLichess(player: string, username: string, withLogin: boolean) {
     if (withLogin) {
-      sessionStorage.setItem("lichess_player_alias", player);
+      localStorage.setItem("lichess_player_alias", player);
       return await commands.authenticate(username);
     }
     return await addLichessNoLogin(player, username);

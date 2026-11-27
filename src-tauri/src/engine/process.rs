@@ -1,4 +1,4 @@
-use std::{fmt::Display, path::PathBuf, process::Stdio};
+use std::{fmt::Display, path::{Path, PathBuf}, process::Stdio};
 
 use log::error;
 use serde::Serialize;
@@ -15,6 +15,41 @@ use super::{normalize_uci_moves_for_fen, types::GoMode};
 
 #[cfg(target_os = "windows")]
 pub const CREATE_NO_WINDOW: u32 = 0x08000000;
+
+/// On Android, resolve `bundled:stockfish` → `$EN_CROISSANT_NATIVE_LIB_DIR/libstockfish.so`,
+/// `bundled:lc0` → `$EN_CROISSANT_NATIVE_LIB_DIR/liblc0.so`.
+/// On desktop, return the path as-is.
+fn resolve_engine_path(path: &Path) -> PathBuf {
+    let s = path.to_string_lossy();
+    #[cfg(target_os = "android")]
+    {
+        if s.starts_with("bundled:") {
+            let engine_name = s.strip_prefix("bundled:").unwrap();
+            let lib_dir = std::env::var("EN_CROISSANT_NATIVE_LIB_DIR")
+                .unwrap_or_else(|_| "/data/local/tmp".to_string());
+            let lib_name = format!("lib{}.so", engine_name);
+            return PathBuf::from(lib_dir).join(lib_name);
+        }
+    }
+    let _ = s; // suppress unused warning on desktop
+    path.to_path_buf()
+}
+
+/// On Android, resolve a WeightsFile value like `bundled:maia-1500.pb.gz`
+/// → `$EN_CROISSANT_FILES_DIR/engines/maia_weights/maia-1500.pb.gz`.
+/// On desktop, return as-is.
+pub fn resolve_weights_value(value: &str) -> String {
+    #[cfg(target_os = "android")]
+    {
+        if value.starts_with("bundled:") {
+            let filename = value.strip_prefix("bundled:").unwrap();
+            let files_dir = std::env::var("EN_CROISSANT_FILES_DIR")
+                .unwrap_or_else(|_| "/data/local/tmp".to_string());
+            return format!("{}/engines/maia_weights/{}", files_dir, filename);
+        }
+    }
+    value.to_string()
+}
 
 #[derive(Debug, Clone, Serialize, Type)]
 #[serde(tag = "type", content = "value", rename_all = "camelCase")]
@@ -35,8 +70,9 @@ pub struct BaseEngine {
 
 impl BaseEngine {
     pub async fn spawn(path: PathBuf) -> Result<Self, Error> {
-        let mut command = Command::new(&path);
-        command.current_dir(path.parent().unwrap_or(&path));
+        let resolved = resolve_engine_path(&path);
+        let mut command = Command::new(&resolved);
+        command.current_dir(resolved.parent().unwrap_or(&resolved));
         command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -123,7 +159,13 @@ impl BaseEngine {
     where
         T: Display,
     {
-        let cmd = format!("setoption name {} value {}", name, value);
+        let value_str = value.to_string();
+        let resolved_value = if name == "WeightsFile" {
+            resolve_weights_value(&value_str)
+        } else {
+            value_str
+        };
+        let cmd = format!("setoption name {} value {}", name, resolved_value);
         self.send(&cmd).await
     }
 

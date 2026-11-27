@@ -374,6 +374,8 @@ function RootLayout() {
 
   useEffect(() => {
     if (!menu) return;
+    const currentPlatform = platform();
+    if (currentPlatform === "android" || currentPlatform === "ios") return;
     if (
       isNative ||
       (import.meta.env.VITE_PLATFORM !== "win32" && import.meta.env.VITE_PLATFORM !== "linux")
@@ -387,6 +389,8 @@ function RootLayout() {
   }, [menu, isNative]);
 
   useEffect(() => {
+    const currentPlatform = platform();
+    if (currentPlatform === "android" || currentPlatform === "ios") return;
     const unlisten = getCurrentWindow().listen(TauriEvent.DRAG_DROP, (event) => {
       const payload = event.payload as { paths: string[] };
       if (payload?.paths) {

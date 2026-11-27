@@ -1,0 +1,21 @@
+{
+  "build": {
+    "beforeDevCommand": "pnpm start-vite",
+    "beforeBuildCommand": "pnpm build-vite"
+  },
+  "bundle": {
+    "resources": {
+      "../sound/": "sound/",
+      "resources/vision/": "vision/",
+      "resources/maia_weights/": "maia_weights/"
+    }
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "En Croissant",
+        "visible": true
+      }
+    ]
+  }
+}

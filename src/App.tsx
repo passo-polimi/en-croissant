@@ -14,6 +14,7 @@ import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { getMatches } from "@tauri-apps/plugin-cli";
 import { listen } from "@tauri-apps/api/event";
 import { attachConsole, error, info, warn } from "@tauri-apps/plugin-log";
+import { platform } from "@tauri-apps/plugin-os";
 import { getDefaultStore, useAtom, useAtomValue, useSetAtom } from "jotai";
 import { ContextMenuProvider } from "mantine-contextmenu";
 import posthog from "posthog-js";
@@ -68,6 +69,7 @@ import { check } from "@tauri-apps/plugin-updater";
 import ErrorComponent from "@/components/ErrorComponent";
 import { getDatabasesDir, getDocumentDir, getEnginesDir, getPuzzlesDir } from "@/utils/directories";
 import { initUserAgent } from "@/utils/http";
+import { seedAndroidEnginesIfNeeded } from "@/utils/androidEngines";
 import { routeTree } from "./routeTree.gen";
 
 export type Dirs = {
@@ -150,13 +152,21 @@ function useAppStartup() {
     initialized.current = true;
 
     const startupSequence = async () => {
-      await commands.closeSplashscreen();
+      const currentPlatform = platform();
+      const isMobile = currentPlatform === "android" || currentPlatform === "ios";
+
+      if (!isMobile) {
+        await commands.closeSplashscreen();
+      }
       await initUserAgent();
+      seedAndroidEnginesIfNeeded();
 
       const detach = await attachConsole();
       info("React app started successfully");
 
-      checkForUpdates();
+      if (!isMobile) {
+        checkForUpdates();
+      }
 
       const store = getDefaultStore();
       const telemetryEnabled = store.get(telemetryEnabledAtom);
@@ -176,17 +186,19 @@ function useAppStartup() {
         void openCommandLineFile(payload, setTabs, setActiveTab, navigateToBoard);
       });
 
-      try {
-        const matches = await getMatches();
-        if (matches.args.file.occurrences > 0) {
-          info(`Opening file from command line: ${matches.args.file.value}`);
-          if (typeof matches.args.file.value === "string") {
-            const file = matches.args.file.value;
-            await openCommandLineFile(file, setTabs, setActiveTab, navigateToBoard);
+      if (!isMobile) {
+        try {
+          const matches = await getMatches();
+          if (matches.args.file.occurrences > 0) {
+            info(`Opening file from command line: ${matches.args.file.value}`);
+            if (typeof matches.args.file.value === "string") {
+              const file = matches.args.file.value;
+              await openCommandLineFile(file, setTabs, setActiveTab, navigateToBoard);
+            }
           }
+        } catch (e) {
+          warn(`Failed to parse CLI args: ${e}`);
         }
-      } catch (e) {
-        warn(`Failed to parse CLI args: ${e}`);
       }
 
       let unlistenDeepLink: (() => void) | undefined;

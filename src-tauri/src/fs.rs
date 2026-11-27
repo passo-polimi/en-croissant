@@ -1,6 +1,6 @@
 use std::{
     fs::create_dir_all,
-    io::Cursor,
+    io::{BufReader, BufWriter, Write},
     path::{Path, PathBuf},
 };
 
@@ -48,35 +48,62 @@ pub async fn download_file(
         res.content_length()
     };
 
-    let mut file: Vec<u8> = Vec::new();
-    let mut downloaded: u64 = 0;
-    let mut stream = res.bytes_stream();
-
-    while let Some(item) = stream.next().await {
-        let chunk = item?;
-        file.extend_from_slice(&chunk);
-        downloaded += chunk.len() as u64;
-        if let Some(total_size) = total_size {
-            let progress = ((downloaded as f32 / total_size as f32) * 100.0).min(100.0);
-            update_progress(&state.progress_state, &app, id.clone(), progress, false)?;
-        }
+    let kind = archive_kind(&url);
+    let tmp_path = if kind.is_some() {
+        path.with_extension("download.tmp")
+    } else {
+        let mut p = path.as_os_str().to_os_string();
+        p.push(".download.tmp");
+        PathBuf::from(p)
+    };
+    if let Some(parent) = tmp_path.parent() {
+        create_dir_all(parent)?;
     }
 
-    let path = Path::new(&path);
+    {
+        let tmp_file = std::fs::File::create(&tmp_path)?;
+        let mut writer = BufWriter::new(tmp_file);
+        let mut downloaded: u64 = 0;
+        let mut stream = res.bytes_stream();
+
+        while let Some(item) = stream.next().await {
+            let chunk = item?;
+            writer.write_all(&chunk)?;
+            downloaded += chunk.len() as u64;
+            if let Some(total_size) = total_size {
+                let progress = ((downloaded as f32 / total_size as f32) * 100.0).min(100.0);
+                update_progress(&state.progress_state, &app, id.clone(), progress, false)?;
+            }
+        }
+        writer.flush()?;
+    }
 
     info!("Downloaded file to {}", path.display());
 
-    match archive_kind(&url) {
-        Some(ArchiveKind::Zip) => unzip_file(path, file).await?,
+    let unpack_res: Result<(), Error> = match kind {
+        Some(ArchiveKind::Zip) => unzip_file_from_path(&path, &tmp_path).await,
         Some(ArchiveKind::Tar) => {
-            let mut archive = tar::Archive::new(Cursor::new(file));
-            archive.unpack(path)?;
+            let f = std::fs::File::open(&tmp_path)?;
+            let mut archive = tar::Archive::new(BufReader::new(f));
+            archive.unpack(&path)?;
+            Ok(())
         }
-        Some(ArchiveKind::TarGz) => {
-            unpack_tar_gz(path, file)?;
+        Some(ArchiveKind::TarGz) => unpack_tar_gz_from_path(&path, &tmp_path),
+        None => {
+            if let Some(parent) = path.parent() {
+                create_dir_all(parent)?;
+            }
+            if std::fs::rename(&tmp_path, &path).is_err() {
+                std::fs::copy(&tmp_path, &path)?;
+                let _ = std::fs::remove_file(&tmp_path);
+            }
+            Ok(())
         }
-        None => std::fs::write(path, file)?,
+    };
+    if tmp_path.exists() {
+        let _ = std::fs::remove_file(&tmp_path);
     }
+    unpack_res?;
 
     if finalize {
         update_progress(&state.progress_state, &app, id, 100.0, true)?;
@@ -85,8 +112,9 @@ pub async fn download_file(
     Ok(())
 }
 
-fn unpack_tar_gz(path: &Path, file: Vec<u8>) -> Result<(), Error> {
-    let decoder = GzDecoder::new(Cursor::new(file));
+fn unpack_tar_gz_from_path(path: &Path, archive_path: &Path) -> Result<(), Error> {
+    let f = std::fs::File::open(archive_path)?;
+    let decoder = GzDecoder::new(BufReader::new(f));
     let mut archive = tar::Archive::new(decoder);
     archive.unpack(path)?;
     Ok(())
@@ -113,8 +141,9 @@ fn archive_kind(url: &str) -> Option<ArchiveKind> {
     }
 }
 
-pub async fn unzip_file(path: &Path, file: Vec<u8>) -> Result<(), Error> {
-    let mut archive = zip::ZipArchive::new(Cursor::new(file))?;
+pub async fn unzip_file_from_path(path: &Path, archive_path: &Path) -> Result<(), Error> {
+    let f = std::fs::File::open(archive_path)?;
+    let mut archive = zip::ZipArchive::new(BufReader::new(f))?;
     for i in 0..archive.len() {
         let mut file = archive.by_index(i)?;
         let outpath = path.join(file.mangled_name()?);

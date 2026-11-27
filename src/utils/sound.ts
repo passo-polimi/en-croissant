@@ -20,6 +20,15 @@ function isLinux(): boolean {
     }
 }
 
+function isMobile(): boolean {
+    try {
+        const p = platform();
+        return p === "android" || p === "ios";
+    } catch {
+        return false;
+    }
+}
+
 let lastTime = 0;
 
 async function getSoundServerPort(): Promise<number> {
@@ -74,6 +83,8 @@ export function playSound(capture: boolean, check: boolean) {
             .catch(() => {
                 // fails if Tauri APIs are unavailable (e.g., in tests)
             });
+    } else if (isMobile()) {
+        playWithUrl(`/sound/${collection}/${type}.mp3`);
     } else {
         const path = `sound/${collection}/${type}.mp3`;
 
@@ -117,6 +128,8 @@ export function playCustomSound(soundType: "Move" | "Capture" | "Check" | "Castl
                 playWithUrl(url);
             })
             .catch(() => {});
+    } else if (isMobile()) {
+        playWithUrl(`/sound/${collection}/${soundType}.mp3`);
     } else {
         const path = `sound/${collection}/${soundType}.mp3`;
 

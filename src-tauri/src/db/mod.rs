@@ -1,3 +1,4 @@
+mod aix_udf;
 mod annotations;
 pub mod collection;
 mod legacy;
@@ -60,13 +61,20 @@ fn game_appender(db: &Connection) -> duckdb::Result<duckdb::Appender<'_>> {
 
 #[derive(Debug)]
 struct DuckdbConnectionCustomizer {
+    #[cfg_attr(target_os = "android", allow(dead_code))]
     extension_path: PathBuf,
 }
 
 impl CustomizeConnection<Connection, duckdb::Error> for DuckdbConnectionCustomizer {
     fn on_acquire(&self, connection: &mut Connection) -> Result<(), duckdb::Error> {
-        load_aixchess_extension(connection, &self.extension_path)
-            .map_err(|err| duckdb::Error::InvalidParameterName(err.to_string()))
+        #[cfg(not(target_os = "android"))]
+        {
+            load_aixchess_extension(connection, &self.extension_path)
+                .map_err(|err| duckdb::Error::InvalidParameterName(err.to_string()))?;
+        }
+        #[cfg(target_os = "android")]
+        let _ = connection;
+        Ok(())
     }
 }
 
@@ -95,6 +103,8 @@ pub fn create_duckdb_pool(
         .allow_unsigned_extensions()?
         .access_mode(AccessMode::ReadWrite)?;
     let manager = DuckdbConnectionManager::file_with_flags(path, config)?;
+    #[cfg(target_os = "android")]
+    aix_udf::register_aix_udfs_on_manager(&manager)?;
     let pool = Pool::builder()
         .connection_customizer(Box::new(DuckdbConnectionCustomizer {
             extension_path: extension_path.to_path_buf(),
@@ -125,18 +135,25 @@ fn database_pool(
     path: &Path,
 ) -> Result<Option<Arc<Pool<DuckdbConnectionManager>>>, Error> {
     get_or_create_database_pool(state, path, || {
-        let extension_path = state
-            .aixchess_extension_path
-            .lock()
-            .map_err(|_| std::io::Error::other("aixchess extension path mutex poisoned"))?
-            .clone()
-            .ok_or_else(|| {
-                std::io::Error::new(
-                    std::io::ErrorKind::NotFound,
-                    "aixchess extension resource path is not initialized",
-                )
-            })?;
-        create_duckdb_pool(path, &extension_path)
+        #[cfg(target_os = "android")]
+        {
+            return create_duckdb_pool(path, Path::new(""));
+        }
+        #[cfg(not(target_os = "android"))]
+        {
+            let extension_path = state
+                .aixchess_extension_path
+                .lock()
+                .map_err(|_| std::io::Error::other("aixchess extension path mutex poisoned"))?
+                .clone()
+                .ok_or_else(|| {
+                    std::io::Error::new(
+                        std::io::ErrorKind::NotFound,
+                        "aixchess extension resource path is not initialized",
+                    )
+                })?;
+            create_duckdb_pool(path, &extension_path)
+        }
     })
 }
 
@@ -662,19 +679,22 @@ fn build_game_where_clauses(query: &GameQuery) -> Vec<String> {
     }
 
     if let Some(position) = query.position.as_ref() {
+        const DEFAULT_START_FEN: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
         if position.type_ == "exact"
             && position.fen.split_whitespace().count() >= 2
             && Fen::from_ascii(position.fen.as_bytes()).is_ok()
         {
             clauses.push(format!(
-                "matches_fen(movedata, {}, fen)",
-                sql_literal(&position.fen)
+                "matches_fen(movedata, {}, COALESCE(fen, {}))",
+                sql_literal(&position.fen),
+                sql_literal(DEFAULT_START_FEN)
             ));
         } else if position.type_ == "scoutfish" {
             // position.fen contains the scoutfish JSON query string
             clauses.push(format!(
-                "scoutfish_query(movedata, {}, fen)",
-                sql_literal(&position.fen)
+                "scoutfish_query(movedata, {}, COALESCE(fen, {}))",
+                sql_literal(&position.fen),
+                sql_literal(DEFAULT_START_FEN)
             ));
         }
     }

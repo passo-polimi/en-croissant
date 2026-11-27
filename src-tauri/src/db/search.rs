@@ -309,8 +309,9 @@ pub async fn search_position(
     };
 
     let matching_positions = format!(
-        "SELECT result, next_move_at_fen(movedata, {}, fen) AS next_move FROM games {where_sql}",
+        "SELECT result, next_move_at_fen(movedata, {}, COALESCE(fen, {})) AS next_move FROM games {where_sql}",
         sql_literal(&position_query.fen),
+        sql_literal(INITIAL_FEN),
     );
 
     let key = position_cache_key(&reference_position, &where_sql);

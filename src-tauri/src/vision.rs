@@ -9,6 +9,17 @@ use tauri::Manager;
 #[tauri::command]
 #[specta::specta]
 pub async fn recognize_chess_image(app: tauri::AppHandle, path: String) -> Result<String, String> {
+    #[cfg(target_os = "android")]
+    let model = {
+        let _ = &app;
+        let files_dir = std::env::var("EN_CROISSANT_FILES_DIR").map_err(|_| {
+            "EN_CROISSANT_FILES_DIR is not set on Android".to_string()
+        })?;
+        std::path::PathBuf::from(files_dir)
+            .join("vision")
+            .join("chessq-lite-v4.safetensors")
+    };
+    #[cfg(not(target_os = "android"))]
     let model = app
         .path()
         .resolve(
