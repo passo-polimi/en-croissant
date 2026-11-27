@@ -12,6 +12,7 @@ import { exit, relaunch } from "@tauri-apps/plugin-process";
 import { openPath, openUrl } from "@tauri-apps/plugin-opener";
 import { check } from "@tauri-apps/plugin-updater";
 import { useAtom, useAtomValue } from "jotai";
+import { useMediaQuery } from "@mantine/hooks";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
 import { useTranslation } from "react-i18next";
@@ -19,7 +20,7 @@ import useSWRImmutable from "swr/immutable";
 import { match } from "ts-pattern";
 import type { Dirs } from "@/App";
 import AboutModal from "@/components/About";
-import { SideBar } from "@/components/Sidebar";
+import { BottomBar, SideBar } from "@/components/Sidebar";
 import TopBar from "@/components/TopBar";
 import {
   activeTabAtom,
@@ -410,18 +411,37 @@ function RootLayout() {
     };
   }, [navigate, setTabs, setActiveTab]);
 
+  const isMobilePlatform = (() => {
+    try {
+      const p = platform();
+      return p === "android" || p === "ios";
+    } catch {
+      return false;
+    }
+  })();
+  const isNarrowScreen = useMediaQuery("(max-width: 768px)");
+  const useBottomNav = isMobilePlatform || !!isNarrowScreen;
+
   return (
     <AppShell
       navbar={{
         width: "3rem",
         breakpoint: 0,
         collapsed: {
-          desktop: !showSidebar,
-          mobile: !showSidebar,
+          desktop: !showSidebar || useBottomNav,
+          mobile: !showSidebar || useBottomNav,
         },
       }}
+      footer={
+        showSidebar && useBottomNav
+          ? {
+              height: "calc(3.4rem + env(safe-area-inset-bottom, 0px))",
+            }
+          : undefined
+      }
       header={
         isNative ||
+        isMobilePlatform ||
         (import.meta.env.VITE_PLATFORM !== "win32" && import.meta.env.VITE_PLATFORM !== "linux")
           ? undefined
           : {
@@ -430,23 +450,30 @@ function RootLayout() {
       }
       styles={{
         main: {
-          height: "100vh",
+          height: "100dvh",
           userSelect: "none",
+          paddingTop: isMobilePlatform ? "env(safe-area-inset-top, 0px)" : undefined,
         },
       }}
     >
       <AboutModal opened={opened} setOpened={setOpened} />
       {!isNative &&
+        !isMobilePlatform &&
         (import.meta.env.VITE_PLATFORM === "win32" ||
           import.meta.env.VITE_PLATFORM === "linux") && (
           <AppShell.Header>
             <TopBar menuActions={menuActions} />
           </AppShell.Header>
         )}
-      {showSidebar && (
+      {showSidebar && !useBottomNav && (
         <AppShell.Navbar>
           <SideBar />
         </AppShell.Navbar>
+      )}
+      {showSidebar && useBottomNav && (
+        <AppShell.Footer>
+          <BottomBar />
+        </AppShell.Footer>
       )}
       <AppShell.Main>
         <Outlet />

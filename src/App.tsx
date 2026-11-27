@@ -69,7 +69,6 @@ import { check } from "@tauri-apps/plugin-updater";
 import ErrorComponent from "@/components/ErrorComponent";
 import { getDatabasesDir, getDocumentDir, getEnginesDir, getPuzzlesDir } from "@/utils/directories";
 import { initUserAgent } from "@/utils/http";
-import { seedAndroidEnginesIfNeeded } from "@/utils/androidEngines";
 import { routeTree } from "./routeTree.gen";
 
 export type Dirs = {
@@ -159,7 +158,6 @@ function useAppStartup() {
         await commands.closeSplashscreen();
       }
       await initUserAgent();
-      seedAndroidEnginesIfNeeded();
 
       const detach = await attachConsole();
       info("React app started successfully");

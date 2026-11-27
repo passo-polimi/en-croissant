@@ -1,9 +1,7 @@
 import { platform } from "@tauri-apps/plugin-os";
-import { getDefaultStore } from "jotai";
-import { enginesAtom } from "@/state/atoms";
 import type { LocalEngine } from "./engines";
 
-const ANDROID_BUNDLED_ENGINES: LocalEngine[] = [
+export const ANDROID_BUNDLED_ENGINES: LocalEngine[] = [
     {
         type: "local",
         id: "bundled-stockfish-android",
@@ -12,7 +10,7 @@ const ANDROID_BUNDLED_ENGINES: LocalEngine[] = [
         path: "bundled:stockfish",
         image: null,
         elo: null,
-        loaded: false,
+        loaded: true,
         enabled: true,
         go: { t: "Depth", c: 20 },
         settings: [
@@ -29,7 +27,7 @@ const ANDROID_BUNDLED_ENGINES: LocalEngine[] = [
         path: "bundled:lc0",
         image: null,
         elo: 1100,
-        loaded: false,
+        loaded: true,
         enabled: true,
         go: { t: "Nodes", c: 1 },
         settings: [
@@ -45,7 +43,7 @@ const ANDROID_BUNDLED_ENGINES: LocalEngine[] = [
         path: "bundled:lc0",
         image: null,
         elo: 1500,
-        loaded: false,
+        loaded: true,
         enabled: true,
         go: { t: "Nodes", c: 1 },
         settings: [
@@ -61,7 +59,7 @@ const ANDROID_BUNDLED_ENGINES: LocalEngine[] = [
         path: "bundled:lc0",
         image: null,
         elo: 1900,
-        loaded: false,
+        loaded: true,
         enabled: true,
         go: { t: "Nodes", c: 1 },
         settings: [
@@ -71,22 +69,10 @@ const ANDROID_BUNDLED_ENGINES: LocalEngine[] = [
     },
 ];
 
-/**
- * On Android first boot, seed the engines atom with bundled Stockfish + Maia engines.
- * No-op on desktop or if engines are already populated.
- */
-export function seedAndroidEnginesIfNeeded(): void {
+export function isAndroidPlatform(): boolean {
     try {
-        if (platform() !== "android") return;
+        return platform() === "android";
     } catch {
-        return;
+        return false;
     }
-
-    const store = getDefaultStore();
-    const current = store.get(enginesAtom);
-
-    // Already has engines — not first boot
-    if (current && current.length > 0) return;
-
-    store.set(enginesAtom, ANDROID_BUNDLED_ENGINES);
 }

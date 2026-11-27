@@ -4,6 +4,7 @@
   z-index: 1;
   display: flex;
   aspect-ratio: 1;
+  touch-action: none;
 }
 
 /* In 3D mode, aspect ratio is controlled by padding-bottom in Chessground */

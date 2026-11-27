@@ -45,7 +45,18 @@ pub fn resolve_weights_value(value: &str) -> String {
             let filename = value.strip_prefix("bundled:").unwrap();
             let files_dir = std::env::var("EN_CROISSANT_FILES_DIR")
                 .unwrap_or_else(|_| "/data/local/tmp".to_string());
-            return format!("{}/engines/maia_weights/{}", files_dir, filename);
+            let dir = PathBuf::from(files_dir).join("engines").join("maia_weights");
+            let exact = dir.join(filename);
+            if exact.exists() {
+                return exact.to_string_lossy().to_string();
+            }
+            if let Some(stripped) = filename.strip_suffix(".gz") {
+                let uncompressed = dir.join(stripped);
+                if uncompressed.exists() {
+                    return uncompressed.to_string_lossy().to_string();
+                }
+            }
+            return exact.to_string_lossy().to_string();
         }
     }
     value.to_string()

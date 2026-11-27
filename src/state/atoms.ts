@@ -21,6 +21,7 @@ import type {
 import type { ReviewLog } from "ts-fsrs";
 import { z } from "zod";
 import { commands, type BestMoves, type GoMode } from "@/bindings";
+import { ANDROID_BUNDLED_ENGINES, isAndroidPlatform } from "@/utils/androidEngines";
 import { DEFAULT_TIME_CONTROL, type OpponentSettings } from "@/components/boards/OpponentForm";
 import { type Position, positionSchema } from "@/components/files/opening";
 import type { LocalOptions } from "@/components/panels/database/DatabasePanel";
@@ -136,8 +137,49 @@ async function getEnginesStoragePath(key: string): Promise<string> {
 const enginesFileStorage: AsyncStringStorage = {
     async getItem(key) {
         try {
-            return await readTextFile(await getEnginesStoragePath(key));
+            const raw = await readTextFile(await getEnginesStoragePath(key));
+            if (isAndroidPlatform()) {
+                try {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed) && parsed.length === 0) {
+                        const seeded = JSON.stringify(ANDROID_BUNDLED_ENGINES);
+                        await this.setItem(key, seeded);
+                        return seeded;
+                    }
+                    if (
+                        Array.isArray(parsed) &&
+                        parsed.some(
+                            (e) =>
+                                typeof e?.id === "string" &&
+                                e.id.startsWith("bundled-") &&
+                                e.loaded === false,
+                        )
+                    ) {
+                        const migrated = JSON.stringify(
+                            parsed.map((e) =>
+                                typeof e?.id === "string" && e.id.startsWith("bundled-")
+                                    ? { ...e, loaded: true }
+                                    : e,
+                            ),
+                        );
+                        await this.setItem(key, migrated);
+                        return migrated;
+                    }
+                } catch {
+                    // fall through
+                }
+            }
+            return raw;
         } catch {
+            if (isAndroidPlatform()) {
+                const seeded = JSON.stringify(ANDROID_BUNDLED_ENGINES);
+                try {
+                    await this.setItem(key, seeded);
+                } catch {
+                    // ignore write failure on read
+                }
+                return seeded;
+            }
             return null;
         }
     },

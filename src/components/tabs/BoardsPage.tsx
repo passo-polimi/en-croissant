@@ -1,5 +1,5 @@
 import { DragDropContext, Draggable, Droppable } from "@hello-pangea/dnd";
-import { ActionIcon, Box, ScrollArea, Tabs } from "@mantine/core";
+import { ActionIcon, Box, ScrollArea, SegmentedControl, Tabs } from "@mantine/core";
 import { useElementSize, useHotkeys } from "@mantine/hooks";
 import { IconPlus } from "@tabler/icons-react";
 import { useAtom, useAtomValue, useSetAtom, useStore } from "jotai";
@@ -163,6 +163,7 @@ export default function BoardsPage() {
 
   const keyMap = useAtomValue(keyMapAtom);
   const showTabBar = useAtomValue(showTabBarAtom);
+  const isCompactLayout = useAtomValue(isCompactLayoutAtom);
 
   const handleSetActiveTab = useCallback(
     (v: string) => {
@@ -213,7 +214,7 @@ export default function BoardsPage() {
           onConfirm={() => closeTab(pendingTab.value, true)}
         />
       )}
-      {showTabBar && (
+      {showTabBar && !(isCompactLayout && tabs.length <= 1) && (
         <ScrollArea scrollbarSize={6} className={classes.tabsHeader}>
           <DragDropContext
             onDragEnd={({ destination, source }) =>
@@ -327,6 +328,75 @@ const compactWindowsStateAtom = atomWithStorage<WindowsState>("compactWindowsSta
   currentNode: defaultCompactNode,
 });
 
+function CompactPortraitLayout({
+  topLabel,
+  bottomLabel,
+}: {
+  topLabel: string;
+  bottomLabel: string;
+}) {
+  const [activePane, setActivePane] = useState<"topRight" | "bottomRight">("topRight");
+
+  return (
+    <Box
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        width: "100%",
+        height: "100%",
+        gap: "6px",
+        overflow: "hidden",
+      }}
+    >
+      <Box
+        id="left"
+        style={{
+          width: "100%",
+          height: "min(calc(100vw + 56px), 58dvh)",
+          flexShrink: 0,
+          minHeight: 0,
+        }}
+      />
+      <SegmentedControl
+        size="xs"
+        fullWidth
+        value={activePane}
+        onChange={(v) => setActivePane(v as "topRight" | "bottomRight")}
+        data={[
+          { label: topLabel, value: "topRight" },
+          { label: bottomLabel, value: "bottomRight" },
+        ]}
+        style={{ flexShrink: 0 }}
+      />
+      <Box
+        style={{
+          flex: 1,
+          minHeight: 0,
+          overflow: "hidden",
+          position: "relative",
+        }}
+      >
+        <Box
+          id="topRight"
+          style={{
+            height: "100%",
+            overflowY: "auto",
+            display: activePane === "topRight" ? "block" : "none",
+          }}
+        />
+        <Box
+          id="bottomRight"
+          style={{
+            height: "100%",
+            overflowY: "auto",
+            display: activePane === "bottomRight" ? "block" : "none",
+          }}
+        />
+      </Box>
+    </Box>
+  );
+}
+
 function TabSwitch({ tab }: { tab: Tab }) {
   const { ref: containerRef, width } = useElementSize();
   const setIsCompactLayout = useSetAtom(isCompactLayoutAtom);
@@ -354,51 +424,43 @@ function TabSwitch({ tab }: { tab: Tab }) {
     [isCompact, setCompactWindowsState, setWindowsState],
   );
 
+  const renderBoardLayout = (topLabel: string, bottomLabel: string) =>
+    isCompact ? (
+      <CompactPortraitLayout topLabel={topLabel} bottomLabel={bottomLabel} />
+    ) : (
+      <Mosaic<ViewId>
+        renderTile={(id) => fullLayout[id]}
+        value={currentLayoutNode}
+        onChange={handleLayoutChange}
+        resize={{ minimumPaneSizePercentage: 0 }}
+      />
+    );
+
   return (
     <Box ref={containerRef} w="100%" h="100%">
       {match(tab.type)
         .with("new", () => <NewTabHome id={tab.value} />)
         .with("play", () => (
           <TreeStateProvider id={tab.value}>
-            <Mosaic<ViewId>
-              renderTile={(id) => fullLayout[id]}
-              value={currentLayoutNode}
-              onChange={handleLayoutChange}
-              resize={{ minimumPaneSizePercentage: 0 }}
-            />
+            {renderBoardLayout("Partita", "Mosse")}
             <BoardGame />
           </TreeStateProvider>
         ))
         .with("analysis", () => (
           <TreeStateProvider id={tab.value}>
-            <Mosaic<ViewId>
-              renderTile={(id) => fullLayout[id]}
-              value={currentLayoutNode}
-              onChange={handleLayoutChange}
-              resize={{ minimumPaneSizePercentage: 0 }}
-            />
+            {renderBoardLayout("Analisi", "Mosse")}
             <BoardAnalysis />
           </TreeStateProvider>
         ))
         .with("puzzles", () => (
           <TreeStateProvider id={tab.value}>
-            <Mosaic<ViewId>
-              renderTile={(id) => fullLayout[id]}
-              value={currentLayoutNode}
-              onChange={handleLayoutChange}
-              resize={{ minimumPaneSizePercentage: 0 }}
-            />
+            {renderBoardLayout("Puzzle", "Mosse")}
             <Puzzles id={tab.value} />
           </TreeStateProvider>
         ))
         .with("coach", () => (
           <TreeStateProvider id={tab.value}>
-            <Mosaic<ViewId>
-              renderTile={(id) => fullLayout[id]}
-              value={currentLayoutNode}
-              onChange={handleLayoutChange}
-              resize={{ minimumPaneSizePercentage: 0 }}
-            />
+            {renderBoardLayout("Coach", "Mosse")}
             <BoardCoach tabId={tab.value} />
           </TreeStateProvider>
         ))

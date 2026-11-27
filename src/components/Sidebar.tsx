@@ -71,3 +71,35 @@ export function SideBar() {
     </>
   );
 }
+
+export function BottomBar() {
+  const { t } = useTranslation();
+  const match = useMatchRoute();
+  const allLinks = [
+    ...linksdata,
+    { icon: IconSettings, label: "Settings", url: "/settings" },
+  ];
+
+  return (
+    <div className={classes.bottomBar}>
+      {allLinks.map((link) => {
+        const Icon = link.icon;
+        const isActive = match({ to: link.url, fuzzy: link.url !== "/" }) !== false;
+        const label = t(`SideBar.${link.label}`);
+        return (
+          <Link
+            key={link.label}
+            to={link.url}
+            className={cx(classes.bottomLink, {
+              [classes.bottomActive]: isActive,
+            })}
+            aria-label={label}
+          >
+            <Icon size="1.3rem" stroke={1.6} />
+            <span>{label}</span>
+          </Link>
+        );
+      })}
+    </div>
+  );
+}

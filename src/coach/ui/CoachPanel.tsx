@@ -271,12 +271,14 @@ export const CoachPanel: React.FC<CoachPanelProps> = ({
 
       {/* Interactive Controls (Hint, Takeback, Resign) */}
       {!isGameOver && (
-        <Group justify="space-between" align="center" grow>
+        <Group justify="space-between" align="center" gap="xs" wrap="nowrap">
           <Button
             variant="light"
             color="yellow"
             size="xs"
-            leftSection={<IconBulb size={16} />}
+            px={8}
+            style={{ flex: 1, minWidth: 0 }}
+            leftSection={<IconBulb size={14} />}
             disabled={!canHint || hintLevel >= maxHintsAllowed || isViewingHistory}
             onClick={onRequestHint}
           >
@@ -288,7 +290,9 @@ export const CoachPanel: React.FC<CoachPanelProps> = ({
           <Button
             variant="default"
             size="xs"
-            leftSection={<IconArrowBack size={16} />}
+            px={8}
+            style={{ flex: 1, minWidth: 0 }}
+            leftSection={<IconArrowBack size={14} />}
             disabled={!canTakeback}
             onClick={onTakeback}
           >
@@ -299,7 +303,9 @@ export const CoachPanel: React.FC<CoachPanelProps> = ({
             variant="subtle"
             color="red"
             size="xs"
-            leftSection={<IconFlag size={16} />}
+            px={8}
+            style={{ flex: 1, minWidth: 0 }}
+            leftSection={<IconFlag size={14} />}
             onClick={onResign}
           >
             Abbandona
