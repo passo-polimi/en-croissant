@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef } from "react";
 import { Chess, makeUci } from "chessops";
 import { parseFen } from "chessops/fen";
-import { commands } from "@/bindings";
+import { commands, type GoMode } from "@/bindings";
+import type { EngineSettings } from "@/utils/engines";
 import { queryUciBestMoves } from "../engine/uciQuery";
 import type { CoachPersona } from "../personas/types";
 import { getBookMove } from "./opening";
@@ -20,6 +21,10 @@ export interface UseCoachOpponentProps {
   botColor: "white" | "black";
   /** Optional UCI strength throttling when engine natively supports UCI_LimitStrength */
   useNativeUciLimit?: boolean;
+  /** Configured UCI engine settings (e.g. WeightsFile, Backend, Threads for Maia/Lc0) */
+  engineSettings?: EngineSettings | null;
+  /** Optional explicit GoMode override (e.g. { t: "Nodes", c: 1 } for Maia) */
+  goModeOverride?: GoMode | null;
   onBotMove: (uci: string) => void;
 }
 
@@ -34,6 +39,8 @@ export function useCoachOpponent({
   isGameOver,
   botColor,
   useNativeUciLimit = false,
+  engineSettings = null,
+  goModeOverride = null,
   onBotMove,
 }: UseCoachOpponentProps) {
   const timeoutRef = useRef<number | null>(null);
@@ -119,13 +126,27 @@ export function useCoachOpponent({
       const searchParams = getEngineSearchParams(elo);
       const extraOptions: Array<{ name: string; value: string }> = [];
 
-      if (useNativeUciLimit) {
+      if (engineSettings && engineSettings.length > 0) {
+        for (const opt of engineSettings) {
+          if (opt.name === "MultiPV" || opt.value === null || opt.value === undefined) continue;
+          extraOptions.push({ name: opt.name, value: String(opt.value) });
+        }
+      }
+
+      if (useNativeUciLimit && goModeOverride?.t !== "Nodes") {
         const clampedUciElo = Math.max(1320, Math.min(3190, elo));
         extraOptions.push(
           { name: "UCI_LimitStrength", value: "true" },
           { name: "UCI_Elo", value: String(clampedUciElo) }
         );
       }
+
+      const resolvedGoMode: GoMode =
+        goModeOverride ??
+        (searchParams.movetime
+          ? { t: "Time", c: searchParams.movetime }
+          : { t: "Depth", c: searchParams.depth });
+      const singleLineNative = useNativeUciLimit || goModeOverride?.t === "Nodes";
 
       try {
         // Pause analyst on same tab briefly to avoid CPU contention if running single Stockfish
@@ -137,10 +158,8 @@ export function useCoachOpponent({
           tabId,
           fen: currentFen,
           moves: [],
-          goMode: searchParams.movetime
-            ? { t: "Time", c: searchParams.movetime }
-            : { t: "Depth", c: searchParams.depth },
-          multiPv: useNativeUciLimit ? 1 : searchParams.multiPv,
+          goMode: resolvedGoMode,
+          multiPv: singleLineNative ? 1 : searchParams.multiPv,
           extraOptions,
           timeoutMs: 8000,
           signal: abortController.signal,
@@ -159,19 +178,21 @@ export function useCoachOpponent({
           }));
 
         if (candidates.length > 0) {
-          const { selectedMove } = selectMove({
-            fen: currentFen,
-            candidates,
-            style: coach.style,
-            elo,
-            // En Croissant backend always normalizes scores to White POV
-            scorePerspective: "white",
-          });
+          const chosenUci = singleLineNative
+            ? candidates[0].uci
+            : selectMove({
+                fen: currentFen,
+                candidates,
+                style: coach.style,
+                elo,
+                // En Croissant backend always normalizes scores to White POV
+                scorePerspective: "white",
+              }).selectedMove.uci;
 
           const delay = Math.max(150, calculateThinkingDelay(coach.style.tempo) - 180);
           timeoutRef.current = window.setTimeout(() => {
             if (!isCancelled && !abortController.signal.aborted) {
-              onBotMove(selectedMove.uci);
+              onBotMove(chosenUci);
             }
           }, delay);
           return;
@@ -206,6 +227,8 @@ export function useCoachOpponent({
     tabId,
     botColor,
     useNativeUciLimit,
+    engineSettings,
+    goModeOverride,
     onBotMove,
     cancelPendingTurn,
   ]);

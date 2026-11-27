@@ -56,6 +56,7 @@ import {
   tabsAtom,
 } from "@/state/atoms";
 import { positionFromFen } from "@/utils/chessops";
+import { isMaiaEngine, MAIA_DEFAULT_GO_MODE } from "@/utils/engines";
 import type { GameHeaders } from "@/utils/treeReducer";
 import { unwrap } from "@/utils/unwrap";
 import EngineLogsView from "../common/EngineLogsView";
@@ -271,7 +272,12 @@ function BoardGame() {
           name: s.name,
           value: s.value?.toString() ?? "",
         })),
-      go: settings.timeControl ? null : settings.go,
+      go:
+        isMaiaEngine(settings.engine) || (settings.go?.t === "Nodes" && settings.go.c === 1)
+          ? settings.go ?? MAIA_DEFAULT_GO_MODE
+          : settings.timeControl
+            ? null
+            : settings.go,
     };
   }
 

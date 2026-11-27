@@ -3,6 +3,7 @@ import { Chess } from "chessops";
 import { parseUci } from "chessops";
 import { parseSan } from "chessops/san";
 import { cpToWinProb, scoreToWinProb } from "../../analyst/winProb";
+import { isMaiaEngine, MAIA_DEFAULT_GO_MODE } from "@/utils/engines";
 import { gothamchessPersona } from "../../personas/packs/gothamchess";
 import { getBookMove, getBookMoveDetailed } from "../opening";
 import {
@@ -110,5 +111,18 @@ describe("Opening Repertoire, Strength Scaling, and WinProb Model", () => {
 
     expect(scoreToWinProb({ mate: 1 })).toBeGreaterThanOrEqual(99.5);
     expect(scoreToWinProb({ mate: -1 })).toBeLessThanOrEqual(0.5);
+  });
+
+  it("identifies Maia engines by name or WeightsFile setting and exposes Nodes=1 default goMode", () => {
+    expect(MAIA_DEFAULT_GO_MODE).toEqual({ t: "Nodes", c: 1 });
+    expect(isMaiaEngine({ name: "Maia 1500", settings: [] })).toBe(true);
+    expect(
+      isMaiaEngine({
+        name: "Lc0 CPU",
+        settings: [{ name: "WeightsFile", value: "C:\\engines\\maia-1100.pb.gz" }],
+      })
+    ).toBe(true);
+    expect(isMaiaEngine({ name: "Stockfish 19", settings: [] })).toBe(false);
+    expect(isMaiaEngine(null)).toBe(false);
   });
 });

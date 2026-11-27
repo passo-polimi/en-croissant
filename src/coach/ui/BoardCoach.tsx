@@ -76,6 +76,7 @@ import GameNotation from "@/components/common/GameNotation";
 import MoveControls from "@/components/common/MoveControls";
 import { getPGN, getOpening } from "@/utils/chess";
 import { swapMove } from "@/utils/chessops";
+import { isMaiaEngine, MAIA_DEFAULT_GO_MODE } from "@/utils/engines";
 import { createTab as openAnalysisTab } from "@/utils/tabs";
 import { getNodeAtPath } from "@/utils/treeReducer";
 import { CoachPanel } from "./CoachPanel";
@@ -158,12 +159,17 @@ export const BoardCoach: React.FC<BoardCoachProps> = ({ tabId }) => {
   const elo: number = tabSession?.elo ?? persistedElo;
   const assistanceLevel: AssistanceLevel = tabSession?.assistanceLevel ?? persistedAssistance;
 
-  // Analyst always uses best available Stockfish (first loaded engine without Maia/Rodent if possible)
+  // Analyst always uses best available Stockfish (never Maia / Lc0 / Rodent)
   const analystEnginePath = useMemo(() => {
     const stockfish = localEngines.find((e) =>
       e.name.toLowerCase().includes("stockfish")
     );
-    return stockfish?.path ?? localEngines[0]?.path ?? "";
+    if (stockfish) return stockfish.path;
+    const nonHuman = localEngines.find((e) => {
+      const lower = e.name.toLowerCase();
+      return !isMaiaEngine(e) && !lower.includes("lc0") && !lower.includes("rodent");
+    });
+    return nonHuman?.path ?? localEngines[0]?.path ?? "";
   }, [localEngines]);
 
   const opponentEngine = useMemo(() => {
@@ -175,9 +181,10 @@ export const BoardCoach: React.FC<BoardCoachProps> = ({ tabId }) => {
   }, [localEngines, tabSession?.opponentEngineId]);
 
   const opponentEnginePath = opponentEngine?.path ?? "";
-  const isNativeHumanEngine = useMemo(() => {
+  const isMaiaOpponent = useMemo(() => isMaiaEngine(opponentEngine), [opponentEngine]);
+  const isNativeUciLimit = useMemo(() => {
     const lower = opponentEngine?.name.toLowerCase() ?? "";
-    return lower.includes("maia") || lower.includes("rodent");
+    return lower.includes("rodent");
   }, [opponentEngine?.name]);
 
   // Terminate dedicated coach UCI processes cleanly when the tab unmounts
@@ -678,7 +685,9 @@ export const BoardCoach: React.FC<BoardCoachProps> = ({ tabId }) => {
     isBotTurn,
     isGameOver: !!gameOverResult,
     botColor,
-    useNativeUciLimit: isNativeHumanEngine,
+    useNativeUciLimit: isNativeUciLimit,
+    engineSettings: opponentEngine?.settings ?? null,
+    goModeOverride: isMaiaOpponent ? opponentEngine?.go ?? MAIA_DEFAULT_GO_MODE : null,
     onBotMove: (uci) => {
       const parsed = parseUci(uci);
       if (!parsed) return;

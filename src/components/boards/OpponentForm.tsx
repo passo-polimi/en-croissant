@@ -14,7 +14,7 @@ import GoModeInput from "@/components/common/GoModeInput";
 import TimeInput, { type TimeType } from "@/components/common/TimeInput";
 import EngineSettingsForm from "@/components/panels/analysis/EngineSettingsForm";
 import type { TimeControlField } from "@/utils/clock";
-import type { EngineSettings, LocalEngine } from "@/utils/engines";
+import { type EngineSettings, isMaiaEngine, MAIA_DEFAULT_GO_MODE, type LocalEngine } from "@/utils/engines";
 import { EnginesSelect } from "./EnginesSelect";
 
 export type OpponentSettings =
@@ -108,11 +108,19 @@ export function OpponentForm({
         <EnginesSelect
           engine={opponent.engine}
           setEngine={(engine) =>
-            setOpponent((prev) => ({
-              ...prev,
-              engine,
-              engineSettings: engine?.settings || undefined,
-            }))
+            setOpponent((prev) => {
+              if (prev.type === "human") return prev;
+              const isMaia = isMaiaEngine(engine);
+              const nextGo = isMaia
+                ? engine?.go ?? MAIA_DEFAULT_GO_MODE
+                : engine?.go ?? prev.go;
+              return {
+                ...prev,
+                engine,
+                go: nextGo,
+                engineSettings: engine?.settings || undefined,
+              };
+            })
           }
         />
       )}

@@ -7,6 +7,17 @@ import { unwrap } from "./unwrap";
 
 export const requiredEngineSettings = ["MultiPV", "Threads", "Hash"];
 
+export const MAIA_DEFAULT_GO_MODE: GoMode = { t: "Nodes", c: 1 };
+
+export function isMaiaEngine(engine?: { name?: string | null; settings?: EngineSettings | null } | null): boolean {
+    if (!engine) return false;
+    const nameMatch = (engine.name ?? "").toLowerCase().includes("maia");
+    const weightsMatch = (engine.settings ?? []).some(
+        (s) => s.name === "WeightsFile" && String(s.value ?? "").toLowerCase().includes("maia"),
+    );
+    return nameMatch || weightsMatch;
+}
+
 const goModeSchema: z.ZodSchema<GoMode> = z.union([
     z.object({
         t: z.literal("Depth"),
