@@ -82,6 +82,9 @@ import { createTab as openAnalysisTab } from "@/utils/tabs";
 import { getNodeAtPath } from "@/utils/treeReducer";
 import { CoachPanel } from "./CoachPanel";
 import { CoachSetupDialog, type CoachGameConfig } from "./CoachSetupDialog";
+import { useMobileLayout } from "@/hooks/useMobileLayout";
+import { engineHealthAtom, verifyEngineHealth } from "@/utils/engineHealth";
+import { EngineNoticeOverlay, type EngineNoticeReason } from "./EngineNoticeOverlay";
 import { CoachSummary, type EvalChartPoint, type KeyMoment } from "./CoachSummary";
 
 export interface BoardCoachProps {
@@ -161,17 +164,43 @@ export const BoardCoach: React.FC<BoardCoachProps> = ({ tabId }) => {
   const assistanceLevel: AssistanceLevel = tabSession?.assistanceLevel ?? persistedAssistance;
 
   // Analyst always uses best available Stockfish (never Maia / Lc0 / Rodent)
-  const analystEnginePath = useMemo(() => {
+  const analystEngine = useMemo(() => {
     const stockfish = localEngines.find((e) =>
       e.name.toLowerCase().includes("stockfish")
     );
-    if (stockfish) return stockfish.path;
+    if (stockfish) return stockfish;
     const nonHuman = localEngines.find((e) => {
       const lower = e.name.toLowerCase();
       return !isMaiaEngine(e) && !lower.includes("lc0") && !lower.includes("rodent");
     });
-    return nonHuman?.path ?? localEngines[0]?.path ?? "";
+    return nonHuman ?? localEngines[0] ?? null;
   }, [localEngines]);
+  const analystEnginePath = analystEngine?.path ?? "";
+
+  const layoutMode = useMobileLayout();
+  const [engineHealthMap, setEngineHealthMap] = useAtom(engineHealthAtom);
+  const [noticeDismissed, setNoticeDismissed] = useState(false);
+  const [forceOpenNotice, setForceOpenNotice] = useState(false);
+
+  useEffect(() => {
+    if (!analystEngine) return;
+    if (engineHealthMap[analystEngine.id]) return;
+    let cancelled = false;
+    verifyEngineHealth(analystEngine).then((status) => {
+      if (cancelled) return;
+      setEngineHealthMap((prev) => ({ ...prev, [analystEngine.id]: status }));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [analystEngine, engineHealthMap, setEngineHealthMap]);
+
+  const analystHealth = analystEngine ? engineHealthMap[analystEngine.id] : undefined;
+  const noticeReason: EngineNoticeReason | null = !analystEngine
+    ? "no-engine"
+    : analystHealth && !analystHealth.ok
+      ? "engine-error"
+      : null;
 
   const opponentEngine = useMemo(
     () =>
@@ -1059,15 +1088,17 @@ export const BoardCoach: React.FC<BoardCoachProps> = ({ tabId }) => {
 
   return (
     <>
+      <EngineNoticeOverlay
+        reason={noticeReason}
+        errorDetail={analystHealth?.error}
+        layoutMode={layoutMode}
+        forceOpen={forceOpenNotice}
+        onForceOpenConsumed={() => setForceOpenNotice(false)}
+        onDismissedChange={setNoticeDismissed}
+      />
       {/* Left Tile: Chessboard + EvalBar + Annotation Badges (NO spoiler arrows) */}
       <Portal target="#left" style={{ height: "100%", position: "relative" }}>
         <Stack gap="xs" h="100%">
-          {!analystEnginePath && (
-            <Alert color="yellow" title="Motore Scacchistico Non Rilevato">
-              Aggiungi Stockfish nelle impostazioni "Motori" per attivare Eval Bar live, simbolini e forza del coach.
-            </Alert>
-          )}
-
           {pendingBlunder && (
             <Alert
               icon={<IconAlertTriangle size={18} />}
@@ -1157,6 +1188,8 @@ export const BoardCoach: React.FC<BoardCoachProps> = ({ tabId }) => {
           onResign={handleResign}
           onToggleTts={() => setTtsEnabled(!ttsEnabled)}
           onToggleShowAllBadges={() => setShowAllBadges(!showAllBadges)}
+          engineWarningDismissed={!!noticeReason && noticeDismissed}
+          onReopenEngineWarning={() => setForceOpenNotice(true)}
         />
       </Portal>
 

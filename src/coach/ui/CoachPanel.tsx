@@ -12,6 +12,7 @@ import {
   Tooltip,
 } from "@mantine/core";
 import {
+  IconAlertTriangle,
   IconArrowBack,
   IconBulb,
   IconEye,
@@ -53,6 +54,8 @@ export interface CoachPanelProps {
   onResign: () => void;
   onToggleTts: () => void;
   onToggleShowAllBadges: () => void;
+  engineWarningDismissed?: boolean;
+  onReopenEngineWarning?: () => void;
 }
 
 function getClassificationBadgeColor(cls: MoveClassification): string {
@@ -107,6 +110,8 @@ export const CoachPanel: React.FC<CoachPanelProps> = ({
   onResign,
   onToggleTts,
   onToggleShowAllBadges,
+  engineWarningDismissed = false,
+  onReopenEngineWarning,
 }) => {
   return (
     <Card
@@ -155,6 +160,19 @@ export const CoachPanel: React.FC<CoachPanelProps> = ({
         </Group>
 
         <Group gap={6} wrap="nowrap">
+          {engineWarningDismissed && onReopenEngineWarning && (
+            <Tooltip label="Avviso motore">
+              <ActionIcon
+                variant="light"
+                color="yellow"
+                onClick={onReopenEngineWarning}
+                size="md"
+                aria-label="Mostra avviso motore"
+              >
+                <IconAlertTriangle size={18} />
+              </ActionIcon>
+            </Tooltip>
+          )}
           <Tooltip label={ttsEnabled ? "Disattiva voce" : "Attiva voce"}>
             <ActionIcon
               variant={ttsEnabled ? "filled" : "subtle"}

@@ -61,21 +61,35 @@ export function useMobileLayout(): MobileLayoutMode {
 
   useEffect(() => {
     const update = () => {
-      setMode(
-        computeMobileLayout(
-          detectIsMobileDevice(),
-          window.innerWidth,
-          window.innerHeight,
-        ),
-      );
+      const w = window.visualViewport?.width ?? window.innerWidth;
+      const h = window.visualViewport?.height ?? window.innerHeight;
+      const next = computeMobileLayout(detectIsMobileDevice(), w, h);
+      setMode(next);
+
+      const root = document.documentElement;
+      root.style.setProperty("--app-w", `${Math.round(w)}px`);
+      root.style.setProperty("--app-h", `${Math.round(h)}px`);
+      if (next === "landscape") {
+        root.style.setProperty(
+          "--board-size",
+          `min(calc(${Math.round(h)}px - var(--safe-top, 0px) - var(--safe-bottom, 0px) - 8px), calc(${Math.round(w)}px - var(--safe-left, 0px) - var(--safe-right, 0px) - 320px))`,
+        );
+      } else if (next === "portrait") {
+        root.style.setProperty(
+          "--board-size",
+          `min(${Math.round(w)}px, calc(${Math.round(h)}px - 280px))`,
+        );
+      }
     };
 
     update();
     window.addEventListener("resize", update);
     window.addEventListener("orientationchange", update);
+    window.visualViewport?.addEventListener("resize", update);
     return () => {
       window.removeEventListener("resize", update);
       window.removeEventListener("orientationchange", update);
+      window.visualViewport?.removeEventListener("resize", update);
     };
   }, []);
 

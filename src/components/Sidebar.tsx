@@ -1,5 +1,5 @@
 "use no memo";
-import { ActionIcon, AppShellSection, Button, Drawer, Stack, Tooltip } from "@mantine/core";
+import { ActionIcon, AppShellSection, Button, Divider, Drawer, Group, Stack, Text, Tooltip } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import {
   type Icon,
@@ -8,12 +8,17 @@ import {
   IconDatabase,
   IconFiles,
   IconMenu2,
+  IconPlus,
   IconSettings,
   IconUser,
+  IconX,
 } from "@tabler/icons-react";
-import { Link, useMatchRoute } from "@tanstack/react-router";
+import { Link, useMatchRoute, useNavigate } from "@tanstack/react-router";
 import cx from "clsx";
+import { useAtom } from "jotai";
 import { useTranslation } from "react-i18next";
+import { activeTabAtom, tabsAtom } from "@/state/atoms";
+import { createTab } from "@/utils/tabs";
 import classes from "./Sidebar.module.css";
 
 interface NavbarLinkProps {
@@ -110,6 +115,9 @@ export function LandscapeNavDrawer() {
   const [opened, { open, close }] = useDisclosure(false);
   const { t } = useTranslation();
   const match = useMatchRoute();
+  const navigate = useNavigate();
+  const [tabs, setTabs] = useAtom(tabsAtom);
+  const [activeTab, setActiveTab] = useAtom(activeTabAtom);
   const allLinks = [
     ...linksdata,
     { icon: IconSettings, label: "Settings", url: "/settings" },
@@ -161,6 +169,61 @@ export function LandscapeNavDrawer() {
               </Button>
             );
           })}
+          <Divider my="xs" label="Schede" labelPosition="left" />
+          {tabs.map((tab) => (
+            <Group key={tab.value} gap={4} wrap="nowrap">
+              <Button
+                variant={activeTab === tab.value ? "light" : "subtle"}
+                size="sm"
+                h={40}
+                style={{ flex: 1, minWidth: 0 }}
+                justify="flex-start"
+                onClick={() => {
+                  setActiveTab(tab.value);
+                  navigate({ to: "/" });
+                  close();
+                }}
+              >
+                <Text size="sm" truncate>
+                  {tab.name}
+                </Text>
+              </Button>
+              {tabs.length > 1 && (
+                <ActionIcon
+                  variant="subtle"
+                  color="gray"
+                  size={40}
+                  aria-label="Chiudi scheda"
+                  onClick={() => {
+                    const remaining = tabs.filter((x) => x.value !== tab.value);
+                    setTabs(remaining);
+                    if (activeTab === tab.value && remaining[0]) {
+                      setActiveTab(remaining[0].value);
+                    }
+                  }}
+                >
+                  <IconX size={16} />
+                </ActionIcon>
+              )}
+            </Group>
+          ))}
+          <Button
+            variant="light"
+            color="green"
+            leftSection={<IconPlus size={18} />}
+            h={44}
+            onClick={() => {
+              createTab({
+                tab: { name: t("Tab.NewTab"), type: "new" },
+                setTabs,
+                setActiveTab,
+              });
+              navigate({ to: "/" });
+              close();
+            }}
+          >
+            {t("Tab.NewTab")}
+          </Button>
         </Stack>
       </Drawer>
     </>

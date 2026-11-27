@@ -223,6 +223,8 @@ export const enginesAtom = unwrap(
 
 export const tableViewAtom = atomWithStorage<boolean>("table-view", false);
 
+export const immersiveLandscapeAtom = atomWithStorage<boolean>("immersive-landscape", true);
+
 export const fontSizeAtom = atomWithStorage(
     "font-size",
     Number.parseInt(document.documentElement.style.fontSize) || 100,

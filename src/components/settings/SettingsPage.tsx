@@ -43,6 +43,7 @@ import {
   forcedEnPassantAtom,
   materialDisplayAtom,
   moveHighlightAtom,
+  immersiveLandscapeAtom,
   moveInputAtom,
   moveMethodAtom,
   moveNotationTypeAtom,
@@ -856,7 +857,9 @@ export default function Page() {
     ));
   };
 
-  const isPortraitSettings = useMobileLayout() === "portrait";
+  const layoutModeSettings = useMobileLayout();
+  const isPortraitSettings = layoutModeSettings === "portrait";
+  const isMobileSettings = layoutModeSettings !== "desktop";
 
   return (
     <Stack h="100%" gap={0}>
@@ -984,6 +987,14 @@ export default function Page() {
                     {t("Settings.Appearance.Desc")}
                   </Text>
                   {renderCategorySettings("appearance")}
+                  {isMobileSettings && (
+                    <SettingRow
+                      title="Modalità immersiva in landscape"
+                      description="Nasconde le barre di sistema in orizzontale per massimizzare la scacchiera"
+                    >
+                      <SettingsSwitch atom={immersiveLandscapeAtom} />
+                    </SettingRow>
+                  )}
                 </Tabs.Panel>
 
                 <Tabs.Panel value="sound">

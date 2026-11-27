@@ -218,7 +218,25 @@ export default function BoardsPage() {
         />
       )}
       {showTabBar && layoutMode !== "landscape" && !(isMobile && tabs.length <= 1) && (
-        <ScrollArea scrollbarSize={6} className={classes.tabsHeader}>
+        <div
+          style={
+            isMobile
+              ? {
+                  display: "flex",
+                  alignItems: "center",
+                  height: 38,
+                  maxHeight: 40,
+                  width: "100%",
+                  overflow: "hidden",
+                }
+              : undefined
+          }
+        >
+        <ScrollArea
+          scrollbarSize={isMobile ? 2 : 6}
+          className={classes.tabsHeader}
+          style={isMobile ? { flex: 1, minWidth: 0, height: 38 } : undefined}
+        >
           <DragDropContext
             onDragEnd={({ destination, source }) =>
               destination?.index !== undefined &&
@@ -235,13 +253,18 @@ export default function BoardsPage() {
                 <div
                   ref={provided.innerRef}
                   {...provided.droppableProps}
-                  style={{ display: "flex" }}
+                  style={{ display: "flex", alignItems: "center" }}
                 >
                   {tabs.map((tab, i) => (
                     <Draggable key={tab.value} draggableId={tab.value} index={i}>
                       {(provided) => (
                         <div
-                          ref={provided.innerRef}
+                          ref={(el) => {
+                            provided.innerRef(el);
+                            if (el && activeTab === tab.value && isMobile) {
+                              el.scrollIntoView({ inline: "center", block: "nearest" });
+                            }
+                          }}
                           {...provided.draggableProps}
                           {...provided.dragHandleProps}
                         >
@@ -259,31 +282,58 @@ export default function BoardsPage() {
                     </Draggable>
                   ))}
                   {provided.placeholder}
-                  <ActionIcon
-                    variant="default"
-                    radius={0}
-                    onClick={() =>
-                      createTab({
-                        tab: {
-                          name: t("Tab.NewTab"),
-                          type: "new",
-                        },
-                        setTabs,
-                        setActiveTab,
-                      })
-                    }
-                    classNames={{
-                      root: classes.newTab,
-                    }}
-                  >
-                    <IconPlus />
-                  </ActionIcon>
-                  <div className={classes.tabsFiller} />
+                  {!isMobile && (
+                    <>
+                      <ActionIcon
+                        variant="default"
+                        radius={0}
+                        onClick={() =>
+                          createTab({
+                            tab: {
+                              name: t("Tab.NewTab"),
+                              type: "new",
+                            },
+                            setTabs,
+                            setActiveTab,
+                          })
+                        }
+                        classNames={{
+                          root: classes.newTab,
+                        }}
+                      >
+                        <IconPlus />
+                      </ActionIcon>
+                      <div className={classes.tabsFiller} />
+                    </>
+                  )}
                 </div>
               )}
             </Droppable>
           </DragDropContext>
         </ScrollArea>
+        {isMobile && (
+          <ActionIcon
+            variant="default"
+            radius={0}
+            h={38}
+            w={40}
+            aria-label="Nuova scheda"
+            onClick={() =>
+              createTab({
+                tab: {
+                  name: t("Tab.NewTab"),
+                  type: "new",
+                },
+                setTabs,
+                setActiveTab,
+              })
+            }
+            style={{ flexShrink: 0 }}
+          >
+            <IconPlus size={18} />
+          </ActionIcon>
+        )}
+        </div>
       )}
       {tabs.map((tab) => (
         <Tabs.Panel

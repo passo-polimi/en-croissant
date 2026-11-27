@@ -1,6 +1,6 @@
 import { AppShell } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
-import { createRootRouteWithContext, Outlet, useNavigate } from "@tanstack/react-router";
+import { createRootRouteWithContext, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { TauriEvent } from "@tauri-apps/api/event";
 import { Menu, MenuItem, PredefinedMenuItem, Submenu } from "@tauri-apps/api/menu";
 import { appLogDir, resolve } from "@tauri-apps/api/path";
@@ -24,6 +24,7 @@ import { useMobileLayout } from "@/hooks/useMobileLayout";
 import TopBar from "@/components/TopBar";
 import {
   activeTabAtom,
+  immersiveLandscapeAtom,
   nativeBarAtom,
   showSidebarAtom,
   showTabBarAtom,
@@ -413,17 +414,33 @@ function RootLayout() {
 
   const layoutMode = useMobileLayout();
   const isMobile = layoutMode !== "desktop";
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const isBoardRoute = pathname === "/";
+  const immersiveLandscape = useAtomValue(immersiveLandscapeAtom);
   const showBottomFooter = showSidebar && layoutMode === "portrait";
-  const showLandscapeMenu = showSidebar && layoutMode === "landscape";
+  const showLandscapeRail = showSidebar && layoutMode === "landscape" && !isBoardRoute;
+  const showLandscapeMenu = showSidebar && layoutMode === "landscape" && isBoardRoute;
+
+  useEffect(() => {
+    const bridge = (
+      window as unknown as {
+        AndroidBridge?: { setImmersive?: (enabled: boolean) => void };
+      }
+    ).AndroidBridge;
+    if (!bridge?.setImmersive) return;
+    const shouldBeImmersive =
+      immersiveLandscape && layoutMode === "landscape" && isBoardRoute;
+    bridge.setImmersive(shouldBeImmersive);
+  }, [immersiveLandscape, layoutMode, isBoardRoute]);
 
   return (
     <AppShell
       navbar={{
-        width: "3rem",
+        width: showLandscapeRail ? "3.5rem" : "3rem",
         breakpoint: 0,
         collapsed: {
-          desktop: !showSidebar || isMobile,
-          mobile: !showSidebar || isMobile,
+          desktop: !showSidebar || (isMobile && !showLandscapeRail),
+          mobile: !showSidebar || (isMobile && !showLandscapeRail),
         },
       }}
       footer={
@@ -449,7 +466,10 @@ function RootLayout() {
           overflow: isMobile ? "hidden" : undefined,
           userSelect: "none",
           paddingTop: isMobile ? "env(safe-area-inset-top, 0px)" : undefined,
-          paddingLeft: layoutMode === "landscape" ? "env(safe-area-inset-left, 0px)" : undefined,
+          paddingLeft:
+            layoutMode === "landscape" && !showLandscapeRail
+              ? "env(safe-area-inset-left, 0px)"
+              : undefined,
           paddingRight: layoutMode === "landscape" ? "env(safe-area-inset-right, 0px)" : undefined,
           paddingBottom: layoutMode === "landscape" ? "env(safe-area-inset-bottom, 0px)" : undefined,
         },
@@ -464,7 +484,7 @@ function RootLayout() {
             <TopBar menuActions={menuActions} />
           </AppShell.Header>
         )}
-      {showSidebar && !isMobile && (
+      {showSidebar && (!isMobile || showLandscapeRail) && (
         <AppShell.Navbar>
           <SideBar />
         </AppShell.Navbar>
