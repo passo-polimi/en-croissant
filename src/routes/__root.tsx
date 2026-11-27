@@ -12,7 +12,6 @@ import { exit, relaunch } from "@tauri-apps/plugin-process";
 import { openPath, openUrl } from "@tauri-apps/plugin-opener";
 import { check } from "@tauri-apps/plugin-updater";
 import { useAtom, useAtomValue } from "jotai";
-import { useMediaQuery } from "@mantine/hooks";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
 import { useTranslation } from "react-i18next";
@@ -20,7 +19,8 @@ import useSWRImmutable from "swr/immutable";
 import { match } from "ts-pattern";
 import type { Dirs } from "@/App";
 import AboutModal from "@/components/About";
-import { BottomBar, SideBar } from "@/components/Sidebar";
+import { BottomBar, LandscapeNavDrawer, SideBar } from "@/components/Sidebar";
+import { useMobileLayout } from "@/hooks/useMobileLayout";
 import TopBar from "@/components/TopBar";
 import {
   activeTabAtom,
@@ -411,16 +411,10 @@ function RootLayout() {
     };
   }, [navigate, setTabs, setActiveTab]);
 
-  const isMobilePlatform = (() => {
-    try {
-      const p = platform();
-      return p === "android" || p === "ios";
-    } catch {
-      return false;
-    }
-  })();
-  const isNarrowScreen = useMediaQuery("(max-width: 768px)");
-  const useBottomNav = isMobilePlatform || !!isNarrowScreen;
+  const layoutMode = useMobileLayout();
+  const isMobile = layoutMode !== "desktop";
+  const showBottomFooter = showSidebar && layoutMode === "portrait";
+  const showLandscapeMenu = showSidebar && layoutMode === "landscape";
 
   return (
     <AppShell
@@ -428,12 +422,12 @@ function RootLayout() {
         width: "3rem",
         breakpoint: 0,
         collapsed: {
-          desktop: !showSidebar || useBottomNav,
-          mobile: !showSidebar || useBottomNav,
+          desktop: !showSidebar || isMobile,
+          mobile: !showSidebar || isMobile,
         },
       }}
       footer={
-        showSidebar && useBottomNav
+        showBottomFooter
           ? {
               height: "calc(3.4rem + env(safe-area-inset-bottom, 0px))",
             }
@@ -441,7 +435,7 @@ function RootLayout() {
       }
       header={
         isNative ||
-        isMobilePlatform ||
+        isMobile ||
         (import.meta.env.VITE_PLATFORM !== "win32" && import.meta.env.VITE_PLATFORM !== "linux")
           ? undefined
           : {
@@ -451,30 +445,36 @@ function RootLayout() {
       styles={{
         main: {
           height: "100dvh",
+          minHeight: 0,
+          overflow: isMobile ? "hidden" : undefined,
           userSelect: "none",
-          paddingTop: isMobilePlatform ? "env(safe-area-inset-top, 0px)" : undefined,
+          paddingTop: isMobile ? "env(safe-area-inset-top, 0px)" : undefined,
+          paddingLeft: layoutMode === "landscape" ? "env(safe-area-inset-left, 0px)" : undefined,
+          paddingRight: layoutMode === "landscape" ? "env(safe-area-inset-right, 0px)" : undefined,
+          paddingBottom: layoutMode === "landscape" ? "env(safe-area-inset-bottom, 0px)" : undefined,
         },
       }}
     >
       <AboutModal opened={opened} setOpened={setOpened} />
       {!isNative &&
-        !isMobilePlatform &&
+        !isMobile &&
         (import.meta.env.VITE_PLATFORM === "win32" ||
           import.meta.env.VITE_PLATFORM === "linux") && (
           <AppShell.Header>
             <TopBar menuActions={menuActions} />
           </AppShell.Header>
         )}
-      {showSidebar && !useBottomNav && (
+      {showSidebar && !isMobile && (
         <AppShell.Navbar>
           <SideBar />
         </AppShell.Navbar>
       )}
-      {showSidebar && useBottomNav && (
+      {showBottomFooter && (
         <AppShell.Footer>
           <BottomBar />
         </AppShell.Footer>
       )}
+      {showLandscapeMenu && <LandscapeNavDrawer />}
       <AppShell.Main>
         <Outlet />
       </AppShell.Main>

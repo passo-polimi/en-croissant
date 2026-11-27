@@ -9,7 +9,11 @@ const isDebug = !!process.env.TAURI_ENV_DEBUG;
 const host = process.env.TAURI_DEV_HOST;
 
 // https://vitejs.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => {
+    const isMobilePreview =
+        mode === "development" && process.env.VITE_MOBILE_PREVIEW === "1";
+
+    return {
     plugins: [
         tanstackRouter({
             target: "react",
@@ -39,12 +43,23 @@ export default defineConfig({
     resolve: {
         alias: {
             "@": resolve(import.meta.dirname, "./src"),
+            ...(isMobilePreview
+                ? {
+                      "@tauri-apps/plugin-os": resolve(
+                          import.meta.dirname,
+                          "./src/dev/mockPluginOs.ts",
+                      ),
+                  }
+                : {}),
         },
     },
     test: {
         environment: "jsdom",
     },
     define: {
-        "import.meta.env.VITE_PLATFORM": JSON.stringify(process.env.TAURI_ENV_PLATFORM || os.platform()),
+        "import.meta.env.VITE_PLATFORM": JSON.stringify(
+            isMobilePreview ? "android" : process.env.TAURI_ENV_PLATFORM || os.platform(),
+        ),
     },
+    };
 });

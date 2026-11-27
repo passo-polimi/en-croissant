@@ -41,6 +41,7 @@ import { useNavigate } from "@tanstack/react-router";
 import dayjs from "dayjs";
 import relativeTime from "dayjs/plugin/relativeTime";
 import { useTranslation } from "react-i18next";
+import { useMobileLayout } from "@/hooks/useMobileLayout";
 import { commands } from "@/bindings";
 import { getStats } from "@/components/files/opening";
 import Chessboard from "../icons/Chessboard";
@@ -262,8 +263,17 @@ export default function NewTabHome({ id }: { id: string }) {
     },
   ];
 
+  const layoutMode = useMobileLayout();
+  const isMobile = layoutMode !== "desktop";
+
   return (
-    <>
+    <Box
+      style={
+        isMobile
+          ? { height: "100%", overflowY: "auto", padding: "8px 12px 16px" }
+          : undefined
+      }
+    >
       <ImportModal
         openModal={openModal}
         setOpenModal={setOpenModal}
@@ -272,7 +282,15 @@ export default function NewTabHome({ id }: { id: string }) {
       />
       <CreateRepertoireModal opened={openRepertoireModal} setOpened={setOpenRepertoireModal} />
       <Stack gap="lg" pt="sm">
-        <SimpleGrid cols={{ base: 1, sm: 2, lg: 5 }}>
+        <SimpleGrid
+          cols={
+            layoutMode === "portrait"
+              ? 1
+              : layoutMode === "landscape"
+                ? 2
+                : { base: 1, sm: 2, lg: 5 }
+          }
+        >
           {cards.map((card) => (
             <Card shadow="sm" p="lg" radius="md" withBorder key={card.title}>
               <Stack align="center" h="100%" justify="space-between">
@@ -313,6 +331,6 @@ export default function NewTabHome({ id }: { id: string }) {
           )}
         </Card>
       </Stack>
-    </>
+    </Box>
   );
 }

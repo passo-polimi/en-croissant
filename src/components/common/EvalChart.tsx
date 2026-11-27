@@ -1,4 +1,5 @@
 import { AreaChart } from "@mantine/charts";
+import { useMobileLayout } from "@/hooks/useMobileLayout";
 import {
   Alert,
   Box,
@@ -161,6 +162,8 @@ function EvalChart(props: EvalChartProps) {
   const colouroffset = gradientOffset(data);
 
   const [chartType, setChartType] = useAtom(reportTypeAtom);
+  const isMobile = useMobileLayout() !== "desktop";
+  const chartHeight = isMobile ? 190 : 150;
 
   const isWDLDisabled = useMemo(() => {
     return !data.some((point) => point.White !== 0 || point.Black !== 0 || point.Draw !== 0);
@@ -178,7 +181,7 @@ function EvalChart(props: EvalChartProps) {
         />
         {chartType === "CP" && (
           <AreaChart
-            h={150}
+            h={chartHeight}
             curveType="monotone"
             data={data}
             dataKey={"name"}

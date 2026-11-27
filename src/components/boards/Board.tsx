@@ -18,6 +18,7 @@ import { makeSan } from "chessops/san";
 import { useAtom, useAtomValue } from "jotai";
 import { memo, useCallback, useContext, useMemo, useState } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
+import { useMobileLayout } from "@/hooks/useMobileLayout";
 import { useTranslation } from "react-i18next";
 import { match } from "ts-pattern";
 import { useStore } from "zustand";
@@ -382,6 +383,9 @@ function Board({
   const topPlayer = orientation === "white" ? headers.black : headers.white;
   const bottomPlayer = orientation === "white" ? headers.white : headers.black;
   const { ref: containerRef, height: containerHeight } = useElementSize();
+  const layoutMode = useMobileLayout();
+  const isMobile = layoutMode !== "desktop";
+  const evalBarWidth = isMobile ? 8 : 25;
 
   return (
     <>
@@ -392,13 +396,13 @@ function Board({
             flexDirection: "column",
             width: "100%",
             height: "100%",
-            gap: "0.5rem",
+            gap: isMobile ? "0.2rem" : "0.5rem",
             flexWrap: "nowrap",
             overflow: "hidden",
             margin: "0 auto",
             maxWidth:
               containerHeight > 0
-                ? `calc(${containerHeight}px - 2 * ${BAR_HEIGHT} - 1rem + 25px + var(--mantine-spacing-sm))`
+                ? `calc(${containerHeight}px - 2 * ${BAR_HEIGHT} - ${isMobile ? "0.4rem" : "1rem"} + ${evalBarWidth}px + ${isMobile ? "2px" : "var(--mantine-spacing-sm)"})`
                 : undefined,
           }}
         >
@@ -435,7 +439,7 @@ function Board({
               flex: 1,
               minHeight: 0,
             }}
-            gap="sm"
+            gap={isMobile ? 2 : "sm"}
           >
             {showComments &&
               currentNode.annotations.length > 0 &&
@@ -454,7 +458,8 @@ function Board({
             <Box
               h="100%"
               style={{
-                width: 25,
+                width: evalBarWidth,
+                flexShrink: 0,
               }}
             >
               {!evalOpen && (

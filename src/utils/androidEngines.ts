@@ -70,6 +70,14 @@ export const ANDROID_BUNDLED_ENGINES: LocalEngine[] = [
 ];
 
 export function isAndroidPlatform(): boolean {
+    if (import.meta.env.DEV && typeof window !== "undefined") {
+        if (
+            import.meta.env.VITE_MOBILE_PREVIEW === "1" ||
+            new URLSearchParams(window.location.search).has("mobile")
+        ) {
+            return true;
+        }
+    }
     try {
         return platform() === "android";
     } catch {

@@ -2,7 +2,13 @@ import { platform } from "@tauri-apps/plugin-os";
 import { atomWithStorage } from "jotai/utils";
 import type { SyncStorage, SyncStringStorage } from "jotai/vanilla/utils/atomWithStorage";
 
-const meta = platform() === "macos" ? "cmd" : "ctrl";
+const meta = (() => {
+    try {
+        return platform() === "macos" ? "cmd" : "ctrl";
+    } catch {
+        return "ctrl";
+    }
+})();
 
 type Keybind = {
     name: string;

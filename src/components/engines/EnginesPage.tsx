@@ -33,6 +33,8 @@ import {
   IconSearch,
 } from "@tabler/icons-react";
 import { useNavigate } from "@tanstack/react-router";
+import { useMobileLayout } from "@/hooks/useMobileLayout";
+import { IconArrowLeft } from "@tabler/icons-react";
 import { platform } from "@tauri-apps/plugin-os";
 import { open } from "@tauri-apps/plugin-dialog";
 import { useAtom } from "jotai";
@@ -96,6 +98,10 @@ export default function EnginesPage() {
   const hasSearch = search.trim().length > 0;
   const hasEngines = enginesList.length > 0;
 
+  const isPortrait = useMobileLayout() === "portrait";
+  const showList = !isPortrait || !selectedEngine || selected === undefined;
+  const showDetail = !isPortrait || (!!selectedEngine && selected !== undefined);
+
   return (
     <Stack h="100%">
       <AddEngine opened={opened} setOpened={setOpened} />
@@ -104,6 +110,7 @@ export default function EnginesPage() {
         <OpenFolderButton base="Engines" folder="engines" />
       </Group>
       <Group grow flex={1} style={{ overflow: "hidden" }} align="start" px="md" pb="md">
+        {showList && (
         <Paper withBorder style={{ borderWidth: 2 }} h="100%">
           <Stack gap={0} h="100%" style={{ overflow: "hidden" }}>
             <Group p="xs" gap="xs">
@@ -173,7 +180,8 @@ export default function EnginesPage() {
             )}
           </Stack>
         </Paper>
-        {!selectedEngine || selected === undefined ? (
+        )}
+        {showDetail && (!selectedEngine || selected === undefined ? (
           <Paper withBorder style={{ borderWidth: 2 }} p="md" h="100%">
             <Center h="100%">
               <Stack align="center" gap="sm">
@@ -187,7 +195,18 @@ export default function EnginesPage() {
             </Center>
           </Paper>
         ) : (
-          <Paper withBorder style={{ borderWidth: 2 }} p="md" h="100%">
+          <Paper withBorder style={{ borderWidth: 2, overflowY: "auto" }} p="md" h="100%">
+            {isPortrait && (
+              <Button
+                variant="subtle"
+                size="sm"
+                leftSection={<IconArrowLeft size={16} />}
+                onClick={() => setSelected(null)}
+                mb="xs"
+              >
+                {t("Engines.Title")}
+              </Button>
+            )}
             {selectedEngine.type === "local" ? (
               <EngineSettings selected={selected} setSelected={setSelected} />
             ) : (
@@ -255,7 +274,7 @@ export default function EnginesPage() {
               </Stack>
             )}
           </Paper>
-        )}
+        ))}
       </Group>
     </Stack>
   );

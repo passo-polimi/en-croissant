@@ -8,6 +8,8 @@ import { useTranslation } from "react-i18next";
 import { Mosaic, type MosaicNode } from "react-mosaic-component";
 import { match } from "ts-pattern";
 import { commands } from "@/bindings";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { type MobileLayoutMode, useMobileLayout } from "@/hooks/useMobileLayout";
 import { activeTabAtom, isCompactLayoutAtom, showTabBarAtom, tabsAtom } from "@/state/atoms";
 import { keyMapAtom } from "@/state/keybinds";
 import { createDebouncedSessionStorage } from "@/state/store/debouncedStorage";
@@ -163,7 +165,8 @@ export default function BoardsPage() {
 
   const keyMap = useAtomValue(keyMapAtom);
   const showTabBar = useAtomValue(showTabBarAtom);
-  const isCompactLayout = useAtomValue(isCompactLayoutAtom);
+  const layoutMode = useMobileLayout();
+  const isMobile = layoutMode !== "desktop";
 
   const handleSetActiveTab = useCallback(
     (v: string) => {
@@ -214,7 +217,7 @@ export default function BoardsPage() {
           onConfirm={() => closeTab(pendingTab.value, true)}
         />
       )}
-      {showTabBar && !(isCompactLayout && tabs.length <= 1) && (
+      {showTabBar && layoutMode !== "landscape" && !(isMobile && tabs.length <= 1) && (
         <ScrollArea scrollbarSize={6} className={classes.tabsHeader}>
           <DragDropContext
             onDragEnd={({ destination, source }) =>
@@ -283,8 +286,18 @@ export default function BoardsPage() {
         </ScrollArea>
       )}
       {tabs.map((tab) => (
-        <Tabs.Panel key={tab.value} value={tab.value} h="100%" w="100%" pb="sm" px="xs">
-          <TabSwitch tab={tab} />
+        <Tabs.Panel
+          key={tab.value}
+          value={tab.value}
+          h="100%"
+          w="100%"
+          pb={isMobile ? 0 : "sm"}
+          px={isMobile ? 0 : "xs"}
+          style={{ minHeight: 0, overflow: "hidden" }}
+        >
+          <ErrorBoundary fallbackTitle="Errore nella scheda">
+            <TabSwitch tab={tab} />
+          </ErrorBoundary>
         </Tabs.Panel>
       ))}
     </Tabs>
@@ -328,70 +341,102 @@ const compactWindowsStateAtom = atomWithStorage<WindowsState>("compactWindowsSta
   currentNode: defaultCompactNode,
 });
 
-function CompactPortraitLayout({
+function MobileBoardShell({
+  layoutMode,
   topLabel,
   bottomLabel,
 }: {
+  layoutMode: Exclude<MobileLayoutMode, "desktop">;
   topLabel: string;
   bottomLabel: string;
 }) {
   const [activePane, setActivePane] = useState<"topRight" | "bottomRight">("topRight");
+  const isLandscape = layoutMode === "landscape";
 
   return (
     <Box
       style={{
         display: "flex",
-        flexDirection: "column",
+        flexDirection: isLandscape ? "row" : "column",
         width: "100%",
         height: "100%",
-        gap: "6px",
+        gap: isLandscape ? "8px" : "4px",
         overflow: "hidden",
       }}
     >
       <Box
         id="left"
-        style={{
-          width: "100%",
-          height: "min(calc(100vw + 56px), 58dvh)",
-          flexShrink: 0,
-          minHeight: 0,
-        }}
-      />
-      <SegmentedControl
-        size="xs"
-        fullWidth
-        value={activePane}
-        onChange={(v) => setActivePane(v as "topRight" | "bottomRight")}
-        data={[
-          { label: topLabel, value: "topRight" },
-          { label: bottomLabel, value: "bottomRight" },
-        ]}
-        style={{ flexShrink: 0 }}
+        style={
+          isLandscape
+            ? {
+                height: "100%",
+                aspectRatio: "1 / 1",
+                maxWidth: "calc(100% - 288px)",
+                flexShrink: 0,
+                minHeight: 0,
+                minWidth: 0,
+              }
+            : {
+                width: "100%",
+                height: "min(calc(100vw + 52px), 58dvh)",
+                flexShrink: 0,
+                minHeight: 0,
+              }
+        }
       />
       <Box
         style={{
+          display: "flex",
+          flexDirection: "column",
           flex: 1,
           minHeight: 0,
+          minWidth: isLandscape ? 280 : 0,
+          gap: "4px",
+          paddingLeft: isLandscape ? 0 : "6px",
+          paddingRight: isLandscape ? "4px" : "6px",
+          paddingBottom: isLandscape ? 0 : "4px",
           overflow: "hidden",
-          position: "relative",
         }}
       >
-        <Box
-          id="topRight"
-          style={{
-            height: "100%",
-            overflowY: "auto",
-            display: activePane === "topRight" ? "block" : "none",
+        <SegmentedControl
+          size="xs"
+          fullWidth
+          value={activePane}
+          onChange={(v) => setActivePane(v as "topRight" | "bottomRight")}
+          data={[
+            { label: topLabel, value: "topRight" },
+            { label: bottomLabel, value: "bottomRight" },
+          ]}
+          styles={{
+            root: { flexShrink: 0 },
+            label: { minHeight: 36, display: "flex", alignItems: "center", justifyContent: "center" },
           }}
         />
         <Box
-          id="bottomRight"
           style={{
-            height: "100%",
-            overflowY: "auto",
-            display: activePane === "bottomRight" ? "block" : "none",
+            flex: 1,
+            minHeight: 0,
+            overflow: "hidden",
+            position: "relative",
           }}
-        />
+        >
+          <Box
+            id="topRight"
+            style={{
+              height: "100%",
+              overflowY: "auto",
+              display: activePane === "topRight" ? "block" : "none",
+            }}
+          />
+          <Box
+            id="bottomRight"
+            style={{
+              height: "100%",
+              overflowY: "auto",
+              display: activePane === "bottomRight" ? "block" : "none",
+            }}
+          />
+        </Box>
       </Box>
     </Box>
   );
@@ -399,8 +444,9 @@ function CompactPortraitLayout({
 
 function TabSwitch({ tab }: { tab: Tab }) {
   const { ref: containerRef, width } = useElementSize();
+  const layoutMode = useMobileLayout();
   const setIsCompactLayout = useSetAtom(isCompactLayoutAtom);
-  const isCompact = width > 0 && width < 850;
+  const isCompact = layoutMode !== "desktop" || (width > 0 && width < 850);
 
   useEffect(() => {
     setIsCompactLayout(isCompact);
@@ -425,8 +471,12 @@ function TabSwitch({ tab }: { tab: Tab }) {
   );
 
   const renderBoardLayout = (topLabel: string, bottomLabel: string) =>
-    isCompact ? (
-      <CompactPortraitLayout topLabel={topLabel} bottomLabel={bottomLabel} />
+    layoutMode !== "desktop" ? (
+      <MobileBoardShell
+        layoutMode={layoutMode}
+        topLabel={topLabel}
+        bottomLabel={bottomLabel}
+      />
     ) : (
       <Mosaic<ViewId>
         renderTile={(id) => fullLayout[id]}

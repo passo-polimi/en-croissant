@@ -1,11 +1,13 @@
 "use no memo";
-import { AppShellSection, Stack, Tooltip } from "@mantine/core";
+import { ActionIcon, AppShellSection, Button, Drawer, Stack, Tooltip } from "@mantine/core";
+import { useDisclosure } from "@mantine/hooks";
 import {
   type Icon,
   IconChess,
   IconCpu,
   IconDatabase,
   IconFiles,
+  IconMenu2,
   IconSettings,
   IconUser,
 } from "@tabler/icons-react";
@@ -101,5 +103,66 @@ export function BottomBar() {
         );
       })}
     </div>
+  );
+}
+
+export function LandscapeNavDrawer() {
+  const [opened, { open, close }] = useDisclosure(false);
+  const { t } = useTranslation();
+  const match = useMatchRoute();
+  const allLinks = [
+    ...linksdata,
+    { icon: IconSettings, label: "Settings", url: "/settings" },
+  ];
+
+  return (
+    <>
+      <ActionIcon
+        variant="filled"
+        color="dark"
+        size={44}
+        radius="md"
+        aria-label="Menu"
+        onClick={open}
+        style={{
+          position: "fixed",
+          top: "calc(env(safe-area-inset-top, 0px) + 6px)",
+          right: "calc(env(safe-area-inset-right, 0px) + 6px)",
+          zIndex: 200,
+          opacity: 0.88,
+        }}
+      >
+        <IconMenu2 size={20} />
+      </ActionIcon>
+      <Drawer
+        opened={opened}
+        onClose={close}
+        position="right"
+        size="xs"
+        title="En Croissant"
+      >
+        <Stack gap="xs">
+          {allLinks.map((link) => {
+            const Icon = link.icon;
+            const isActive = match({ to: link.url, fuzzy: link.url !== "/" }) !== false;
+            return (
+              <Button
+                key={link.label}
+                component={Link}
+                to={link.url}
+                onClick={close}
+                variant={isActive ? "light" : "subtle"}
+                leftSection={<Icon size={20} />}
+                justify="flex-start"
+                h={44}
+                fullWidth
+              >
+                {t(`SideBar.${link.label}`)}
+              </Button>
+            );
+          })}
+        </Stack>
+      </Drawer>
+    </>
   );
 }

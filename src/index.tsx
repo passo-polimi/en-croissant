@@ -3,7 +3,6 @@ import customParseFormat from "dayjs/plugin/customParseFormat";
 import i18n from "i18next";
 import { createRoot } from "react-dom/client";
 import { initReactI18next } from "react-i18next";
-import App from "./App";
 
 import be_BY from "./translation/be-BY.json";
 import de_DE from "./translation/de-DE.json";
@@ -58,12 +57,24 @@ dayjs.extend(customParseFormat);
 
 setAutoFreeze(false);
 
-if (import.meta.env.DEV) {
-  import("./chessground/debugPieceDrag").then(({ initPieceDragDebugger }) => {
-    initPieceDragDebugger();
-  });
+async function bootstrap() {
+  if (import.meta.env.DEV) {
+    const isMobilePreview =
+      import.meta.env.VITE_MOBILE_PREVIEW === "1" ||
+      new URLSearchParams(window.location.search).has("mobile");
+    if (isMobilePreview) {
+      const { initMobilePreviewMocks } = await import("./dev/mobilePreviewMocks");
+      initMobilePreviewMocks();
+    }
+    import("./chessground/debugPieceDrag").then(({ initPieceDragDebugger }) => {
+      initPieceDragDebugger();
+    });
+  }
+
+  const { default: App } = await import("./App");
+  const container = document.getElementById("app");
+  const root = createRoot(container!);
+  root.render(<App />);
 }
 
-const container = document.getElementById("app");
-const root = createRoot(container!);
-root.render(<App />);
+void bootstrap();

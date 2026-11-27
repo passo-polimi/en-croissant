@@ -713,6 +713,7 @@ export const BoardCoach: React.FC<BoardCoachProps> = ({ tabId }) => {
       storeMakeMove({ payload: parsed });
       setHintLevel(0);
       clearShapes();
+      setCoachMood((prev) => (prev === "thinking" ? "neutral" : prev));
 
       const postState = store.getState();
       const postMainline = getMainlineInfo(postState.root);

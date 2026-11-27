@@ -125,7 +125,7 @@ export function useCoachAnalyst({
       } catch (err) {
         console.error("Coach analyst error:", err);
       } finally {
-        if (!isCancelled && activePositionRef.current === positionId) {
+        if (activePositionRef.current === positionId) {
           setIsAnalyzing(false);
         }
       }
@@ -136,6 +136,7 @@ export function useCoachAnalyst({
     return () => {
       isCancelled = true;
       abortController.abort();
+      setIsAnalyzing(false);
       commands.stopEngine("coach_analyst", tabId).catch(() => {});
     };
   }, [tabId, enginePath, currentFen, positionId, enabled, depth]);
@@ -168,7 +169,7 @@ export function useCoachAnalyst({
         moves: [],
         goMode,
         multiPv: options?.multiPv ?? 2,
-        timeoutMs: 4000,
+        timeoutMs: 6000,
         signal: options?.signal,
       });
 

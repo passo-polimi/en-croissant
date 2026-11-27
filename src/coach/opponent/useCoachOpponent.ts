@@ -161,7 +161,7 @@ export function useCoachOpponent({
           goMode: resolvedGoMode,
           multiPv: singleLineNative ? 1 : searchParams.multiPv,
           extraOptions,
-          timeoutMs: 8000,
+          timeoutMs: 20000,
           signal: abortController.signal,
         });
 

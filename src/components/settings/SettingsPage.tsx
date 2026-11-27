@@ -33,6 +33,7 @@ import { RESET } from "jotai/utils";
 import posthog from "posthog-js";
 import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useMobileLayout } from "@/hooks/useMobileLayout";
 import {
   autoPromoteAtom,
   autoSaveAtom,
@@ -855,6 +856,8 @@ export default function Page() {
     ));
   };
 
+  const isPortraitSettings = useMobileLayout() === "portrait";
+
   return (
     <Stack h="100%" gap={0}>
       <Group px="md" pt="md" pb="sm">
@@ -886,16 +889,32 @@ export default function Page() {
       ) : (
         <Tabs
           defaultValue="board"
-          orientation="vertical"
+          orientation={isPortraitSettings ? "horizontal" : "vertical"}
           flex={1}
-          style={{ overflow: "hidden" }}
+          style={{
+            overflow: "hidden",
+            display: "flex",
+            flexDirection: isPortraitSettings ? "column" : "row",
+          }}
           styles={{
             tabLabel: {
               textAlign: "left",
             },
           }}
         >
-          <Tabs.List h="100%">
+          <Tabs.List
+            h={isPortraitSettings ? "auto" : "100%"}
+            style={
+              isPortraitSettings
+                ? {
+                    flexWrap: "nowrap",
+                    overflowX: "auto",
+                    flexShrink: 0,
+                    paddingInline: "8px",
+                  }
+                : undefined
+            }
+          >
             <Tabs.Tab value="board" leftSection={<IconChess size="1rem" />}>
               {t("Settings.Board")}
             </Tabs.Tab>
@@ -924,8 +943,8 @@ export default function Page() {
               {t("Settings.Privacy")}
             </Tabs.Tab>
           </Tabs.List>
-          <Stack flex={1} px="md">
-            <ScrollArea>
+          <Stack flex={1} px={isPortraitSettings ? "xs" : "md"} style={{ minHeight: 0, minWidth: 0, overflow: "hidden" }}>
+            <ScrollArea h="100%">
               <Card withBorder p="lg" className={classes.card} w="100%">
                 <Tabs.Panel value="board">
                   <Text size="lg" fw={500} className={classes.title}>

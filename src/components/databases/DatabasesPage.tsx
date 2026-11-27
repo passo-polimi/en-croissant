@@ -1,3 +1,5 @@
+import { useMobileLayout } from "@/hooks/useMobileLayout";
+import { IconArrowLeft } from "@tabler/icons-react";
 import {
   ActionIcon,
   Alert,
@@ -106,6 +108,9 @@ export default function DatabasesPage() {
     setReferenceDatabase((current) => (current === database.file ? null : database.file));
   }
   const navigate = useNavigate();
+  const isPortrait = useMobileLayout() === "portrait";
+  const showList = !isPortrait || selectedDatabase === null;
+  const showDetail = !isPortrait || selectedDatabase !== null;
 
   return (
     <Stack h="100%">
@@ -150,12 +155,8 @@ export default function DatabasesPage() {
         setDatabases={mutate}
       />
 
-      <Group align="baseline" pl="lg" py="sm">
-        <Title>{t("Databases.Title")}</Title>
-        <OpenFolderButton base="Database" folder={databaseDir} />
-      </Group>
-
       <Group grow flex={1} style={{ overflow: "hidden" }} align="start" px="md" pb="md">
+        {showList && (
         <Paper withBorder style={{ borderWidth: 2 }} h="100%">
           <Stack gap={0} h="100%" style={{ overflow: "hidden" }}>
             <Group p="xs" gap="xs">
@@ -294,8 +295,9 @@ export default function DatabasesPage() {
             )}
           </Stack>
         </Paper>
+        )}
 
-        {selectedDatabase === null ? (
+        {showDetail && (selectedDatabase === null ? (
           <Paper withBorder style={{ borderWidth: 2 }} p="md" h="100%">
             <Center h="100%">
               <Stack align="center" gap="sm">
@@ -310,6 +312,17 @@ export default function DatabasesPage() {
           </Paper>
         ) : (
           <Paper withBorder style={{ borderWidth: 2 }} p="md" h="100%">
+            {isPortrait && (
+              <Button
+                variant="subtle"
+                size="sm"
+                leftSection={<IconArrowLeft size={16} />}
+                onClick={() => setSelected(null)}
+                mb="xs"
+              >
+                {t("Databases.Title")}
+              </Button>
+            )}
             <ScrollArea h="100%" offsetScrollbars>
               <Stack>
                 {selectedDatabase.type === "error" ? (
@@ -524,7 +537,7 @@ export default function DatabasesPage() {
               </Stack>
             </ScrollArea>
           </Paper>
-        )}
+        ))}
       </Group>
     </Stack>
   );

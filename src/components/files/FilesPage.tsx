@@ -1,5 +1,8 @@
+import { useMobileLayout } from "@/hooks/useMobileLayout";
+import { IconArrowLeft } from "@tabler/icons-react";
 import {
   ActionIcon,
+  Button,
   Center,
   Chip,
   Divider,
@@ -211,6 +214,10 @@ function FilesPage() {
     setSelected(null);
   }, [selected, mutate, toggleDeleteModal]);
 
+  const isPortrait = useMobileLayout() === "portrait";
+  const showList = !isPortrait || !selected;
+  const showDetail = !isPortrait || !!selected;
+
   const dragContextValue = useMemo(
     () => ({
       draggingPath,
@@ -258,6 +265,7 @@ function FilesPage() {
       </Group>
 
       <Group grow flex={1} style={{ overflow: "hidden" }} px="md" pb="md">
+        {showList && (
         <Paper withBorder style={{ borderWidth: 2 }} h="100%">
           <Stack ref={dropzoneRef} gap={0} h="100%" style={{ overflow: "hidden" }}>
             <Group p="xs" gap="xs">
@@ -330,8 +338,9 @@ function FilesPage() {
             </ScrollArea>
           </Stack>
         </Paper>
+        )}
 
-        {selected ? (
+        {showDetail && (selected ? (
           <>
             <ConfirmModal
               title={t("Files.Delete.Title")}
@@ -343,7 +352,19 @@ function FilesPage() {
               onConfirm={handleConfirmDelete}
             />
             {selected.type === "file" ? (
-              <Paper withBorder style={{ borderWidth: 2 }} pt="md" h="100%">
+              <Paper withBorder pt="md" h="100%" style={{ borderWidth: 2, overflowY: "auto" }}>
+                {isPortrait && (
+                  <Button
+                    variant="subtle"
+                    size="sm"
+                    leftSection={<IconArrowLeft size={16} />}
+                    onClick={() => setSelected(null)}
+                    mx="md"
+                    mb="xs"
+                  >
+                    {t("Files.Title")}
+                  </Button>
+                )}
                 <FileCard
                   selected={selected}
                   games={games}
@@ -384,7 +405,7 @@ function FilesPage() {
               </Stack>
             </Center>
           </Paper>
-        )}
+        ))}
       </Group>
     </Stack>
   );

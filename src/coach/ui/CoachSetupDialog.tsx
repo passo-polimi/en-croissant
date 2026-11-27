@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { useMobileLayout } from "@/hooks/useMobileLayout";
 import {
   Alert,
   Button,
@@ -136,17 +137,20 @@ export const CoachSetupDialog: React.FC<CoachSetupDialogProps> = ({
     onClose();
   };
 
+  const isMobile = useMobileLayout() !== "desktop";
+
   return (
     <Modal
       opened={opened}
       onClose={onClose}
+      fullScreen={isMobile}
       title={
         <Text fw={700} size="lg">
           Allenamento con Coach
         </Text>
       }
       size="xl"
-      radius="md"
+      radius={isMobile ? 0 : "md"}
     >
       <Stack gap="md">
         <div>

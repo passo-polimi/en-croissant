@@ -22,6 +22,7 @@ import {
 import type { CoachPersona, Mood } from "../personas/types";
 import type { MoveClassification } from "../analyst/classifyMove";
 import type { ExplanationResult } from "../analyst/explain";
+import { useMobileLayout } from "@/hooks/useMobileLayout";
 import { CoachAvatar } from "./CoachAvatar";
 
 export interface KeyMoment {
@@ -73,6 +74,8 @@ export const CoachSummary: React.FC<CoachSummaryProps> = ({
   onAnalyzeGame,
   onNewGame,
 }) => {
+  const isMobile = useMobileLayout() !== "desktop";
+
   const getBadgeColor = (cls: MoveClassification) => {
     switch (cls) {
       case "brilliant":
@@ -102,6 +105,7 @@ export const CoachSummary: React.FC<CoachSummaryProps> = ({
     <Modal
       opened={opened}
       onClose={onClose}
+      fullScreen={isMobile}
       title={
         <Group gap="xs">
           <IconAward size={20} color="var(--mantine-color-yellow-6)" />
@@ -111,7 +115,7 @@ export const CoachSummary: React.FC<CoachSummaryProps> = ({
         </Group>
       }
       size="lg"
-      radius="md"
+      radius={isMobile ? 0 : "md"}
     >
       <Stack gap="md">
         {/* Header: Coach Remarks & Result */}
@@ -185,7 +189,7 @@ export const CoachSummary: React.FC<CoachSummaryProps> = ({
               ANDAMENTO VALUTAZIONE (Bianco + / Nero -)
             </Text>
             <AreaChart
-              h={110}
+              h={isMobile ? 200 : 110}
               data={evalSeries}
               dataKey="move"
               series={[{ name: "eval", label: "Valutazione", color: "teal.6" }]}
@@ -292,8 +296,8 @@ export const CoachSummary: React.FC<CoachSummaryProps> = ({
           </Button>
 
           <Group gap="xs">
-            <Button variant="default" onClick={onClose}>
-              Chiudi
+            <Button variant="default" onClick={onClose} style={isMobile ? { minHeight: 44 } : undefined}>
+              Torna alla Scacchiera
             </Button>
             <Button
               color="green"

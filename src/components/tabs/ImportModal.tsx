@@ -13,6 +13,7 @@ import {
 } from "@mantine/core";
 import { useLoaderData } from "@tanstack/react-router";
 import { resolve, tempDir } from "@tauri-apps/api/path";
+import { useMobileLayout } from "@/hooks/useMobileLayout";
 import { open } from "@tauri-apps/plugin-dialog";
 import { readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
 import { makeFen, parseFen } from "chessops/fen";
@@ -321,9 +322,12 @@ export default function ImportModal({
     .with("FEN", () => !fen)
     .exhaustive();
 
+  const isMobile = useMobileLayout() !== "desktop";
+
   return (
     <Modal
       opened={openModal}
+      fullScreen={isMobile}
       onClose={() => {
         if (!loading) setOpenModal(false);
       }}

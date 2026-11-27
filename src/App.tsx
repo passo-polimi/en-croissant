@@ -67,6 +67,7 @@ import { ask } from "@tauri-apps/plugin-dialog";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { check } from "@tauri-apps/plugin-updater";
 import ErrorComponent from "@/components/ErrorComponent";
+import { MobileDebugOverlay } from "@/components/MobileDebugOverlay";
 import { getDatabasesDir, getDocumentDir, getEnginesDir, getPuzzlesDir } from "@/utils/directories";
 import { initUserAgent } from "@/utils/http";
 import { routeTree } from "./routeTree.gen";
@@ -151,7 +152,15 @@ function useAppStartup() {
     initialized.current = true;
 
     const startupSequence = async () => {
-      const currentPlatform = platform();
+      let currentPlatform = "windows";
+      try {
+        currentPlatform = platform();
+      } catch {
+        currentPlatform =
+          import.meta.env.DEV && new URLSearchParams(window.location.search).has("mobile")
+            ? "android"
+            : "windows";
+      }
       const isMobile = currentPlatform === "android" || currentPlatform === "ios";
 
       if (!isMobile) {
@@ -377,6 +386,7 @@ export default function App() {
         <ContextMenuProvider>
           <Notifications pauseResetOnHover="notification" />
           <RouterProvider router={router} />
+          <MobileDebugOverlay />
         </ContextMenuProvider>
       </MantineProvider>
     </DndProvider>

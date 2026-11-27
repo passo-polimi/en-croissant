@@ -47,6 +47,7 @@ import CompleteMoveCell from "./CompleteMoveCell";
 import styles from "./GameNotation.module.css";
 import OpeningName from "./OpeningName";
 import { makeLan } from "@/utils/chess";
+import { useMobileLayout } from "@/hooks/useMobileLayout";
 
 function GameNotation({ topBar, controls }: { topBar?: boolean; controls?: React.ReactNode }) {
   const store = useContext(TreeStateContext)!;
@@ -86,6 +87,7 @@ function GameNotation({ topBar, controls }: { topBar?: boolean; controls?: React
   const keyMap = useAtomValue(keyMapAtom);
   useHotkeys(keyMap.TOGGLE_BLUR.keys, () => setInvisible((v) => !v));
   useHotkeys(keyMap.COPY_PGN.keys, () => copyPgn());
+  const isPortrait = useMobileLayout() === "portrait";
 
   return (
     <Paper withBorder flex={1} style={{ position: "relative", overflow: "hidden" }}>
@@ -100,6 +102,11 @@ function GameNotation({ topBar, controls }: { topBar?: boolean; controls?: React
         )}
         <Stack h="100%" gap={0} style={{ flex: 1, minWidth: 0 }}>
           {topBar && <NotationHeader />}
+          {isPortrait && !tableView ? (
+            <ScrollArea flex={1} scrollbars="x" px="xs" py="xs">
+              <HorizontalNotationStrip />
+            </ScrollArea>
+          ) : (
           <ScrollArea flex={1} offsetScrollbars scrollbars="y" viewportRef={viewport}>
             <Stack gap="xs">
               <Box>
@@ -141,9 +148,70 @@ function GameNotation({ topBar, controls }: { topBar?: boolean; controls?: React
               </Box>
             </Stack>
           </ScrollArea>
+          )}
         </Stack>
       </Group>
     </Paper>
+  );
+}
+
+function HorizontalNotationStrip() {
+  const store = useContext(TreeStateContext)!;
+  const root = useStore(store, (s) => s.root);
+  const currentPath = useStore(store, (s) => s.position);
+  const goToMove = useStore(store, (s) => s.goToMove);
+
+  const moves: Array<{ path: number[]; label: string; isCurrent: boolean }> = [];
+  let node: TreeNode | undefined = root;
+  const path: number[] = [];
+  while (node && node.children.length > 0) {
+    path.push(0);
+    node = node.children[0];
+    if (!node.san) break;
+    const isWhite = node.halfMoves % 2 === 1;
+    const moveNum = Math.ceil(node.halfMoves / 2);
+    const prefix = isWhite ? `${moveNum}. ` : "";
+    const p = [...path];
+    moves.push({
+      path: p,
+      label: `${prefix}${node.san}`,
+      isCurrent: equal(p, currentPath),
+    });
+  }
+
+  return (
+    <Group gap={6} wrap="nowrap" align="center" style={{ minHeight: 40 }}>
+      {moves.length === 0 ? (
+        <Text size="sm" c="dimmed">
+          Nessuna mossa
+        </Text>
+      ) : (
+        moves.map((m, i) => (
+          <Box
+            key={i}
+            onClick={() => goToMove(m.path)}
+            px={10}
+            py={6}
+            style={{
+              borderRadius: 6,
+              cursor: "pointer",
+              whiteSpace: "nowrap",
+              fontSize: 14,
+              fontWeight: m.isCurrent ? 700 : 500,
+              backgroundColor: m.isCurrent
+                ? "var(--mantine-primary-color-light)"
+                : "var(--mantine-color-dark-6)",
+              color: m.isCurrent ? "var(--mantine-primary-color-light-color)" : undefined,
+              minHeight: 36,
+              display: "flex",
+              alignItems: "center",
+            }}
+          >
+            {m.label}
+          </Box>
+        ))
+      )}
+    </Group>
   );
 }
 
