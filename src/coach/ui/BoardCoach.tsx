@@ -58,6 +58,7 @@ import { getCoachById, mergeCoachPersonas } from "../personas/registry";
 import { loadUserCoachPacks } from "../personas/loadUserPacks";
 import type { AssistanceLevel, CoachPersona, Mood } from "../personas/types";
 import { getBookMoveDetailed } from "../opponent/opening";
+import { resolvePreferredOpponentEngine } from "../opponent/selectEngine";
 import { useCoachOpponent } from "../opponent/useCoachOpponent";
 import { useCoachAnalyst } from "../analyst/useCoachAnalyst";
 import {
@@ -172,13 +173,16 @@ export const BoardCoach: React.FC<BoardCoachProps> = ({ tabId }) => {
     return nonHuman?.path ?? localEngines[0]?.path ?? "";
   }, [localEngines]);
 
-  const opponentEngine = useMemo(() => {
-    if (tabSession?.opponentEngineId) {
-      const selected = localEngines.find((e) => e.id === tabSession.opponentEngineId);
-      if (selected) return selected;
-    }
-    return localEngines[0];
-  }, [localEngines, tabSession?.opponentEngineId]);
+  const opponentEngine = useMemo(
+    () =>
+      resolvePreferredOpponentEngine(
+        localEngines,
+        activeCoach,
+        elo,
+        tabSession?.opponentEngineId
+      ),
+    [localEngines, activeCoach, elo, tabSession?.opponentEngineId]
+  );
 
   const opponentEnginePath = opponentEngine?.path ?? "";
   const isMaiaOpponent = useMemo(() => isMaiaEngine(opponentEngine), [opponentEngine]);
@@ -1188,7 +1192,12 @@ export const BoardCoach: React.FC<BoardCoachProps> = ({ tabId }) => {
         initialCoach={activeCoach}
         initialElo={elo}
         initialAssistance={assistanceLevel}
-        availableLocalEngines={localEngines.map((e) => ({ id: e.id, name: e.name }))}
+        availableLocalEngines={localEngines.map((e) => ({
+          id: e.id,
+          name: e.name,
+          elo: e.elo,
+          settings: e.settings,
+        }))}
         initialOpponentEngineId={tabSession?.opponentEngineId}
         packWarnings={packWarnings}
         onUserPackImported={(imported) => {

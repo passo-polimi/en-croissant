@@ -5,6 +5,8 @@ import { parseSan } from "chessops/san";
 import { cpToWinProb, scoreToWinProb } from "../../analyst/winProb";
 import { isMaiaEngine, MAIA_DEFAULT_GO_MODE } from "@/utils/engines";
 import { gothamchessPersona } from "../../personas/packs/gothamchess";
+import { aurelioPersona } from "../../personas/packs/aurelio";
+import { resolvePreferredOpponentEngine } from "../selectEngine";
 import { getBookMove, getBookMoveDetailed } from "../opening";
 import {
   calculateThinkingDelay,
@@ -124,5 +126,28 @@ describe("Opening Repertoire, Strength Scaling, and WinProb Model", () => {
     ).toBe(true);
     expect(isMaiaEngine({ name: "Stockfish 19", settings: [] })).toBe(false);
     expect(isMaiaEngine(null)).toBe(false);
+  });
+
+  it("auto-selects the closest installed Maia weight for GothamChess by Elo and falls back cleanly", () => {
+    const engines = [
+      { id: "sf", name: "Stockfish", elo: 3600 },
+      { id: "m11", name: "Maia 1100", elo: 1100 },
+      { id: "m15", name: "Maia 1500", elo: 1500 },
+      { id: "m19", name: "Maia 1900", elo: 1900 },
+    ];
+
+    expect(gothamchessPersona.preferredEngine).toBe("maia");
+    expect(resolvePreferredOpponentEngine(engines, gothamchessPersona, 900)?.id).toBe("m11");
+    expect(resolvePreferredOpponentEngine(engines, gothamchessPersona, 1400)?.id).toBe("m15");
+    expect(resolvePreferredOpponentEngine(engines, gothamchessPersona, 2000)?.id).toBe("m19");
+
+    // Non-Maia coach keeps Stockfish by default
+    expect(resolvePreferredOpponentEngine(engines, aurelioPersona, 1400)?.id).toBe("sf");
+
+    // Explicit engine selection overrides persona preference
+    expect(resolvePreferredOpponentEngine(engines, gothamchessPersona, 1400, "sf")?.id).toBe("sf");
+
+    // Clean fallback to Stockfish if Maia is not installed
+    expect(resolvePreferredOpponentEngine([{ id: "sf", name: "Stockfish", elo: 3600 }], gothamchessPersona, 1400)?.id).toBe("sf");
   });
 });

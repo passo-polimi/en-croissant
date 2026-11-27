@@ -22,7 +22,10 @@ import {
   importCoachPackViaDialog,
   openCoachesFolder,
 } from "../personas/loadUserPacks";
+import { resolvePreferredOpponentEngine } from "../opponent/selectEngine";
 import type { AssistanceLevel, CoachPersona } from "../personas/types";
+import type { EngineSettings } from "@/utils/engines";
+import { isMaiaEngine } from "@/utils/engines";
 import { CoachPicker } from "./CoachPicker";
 
 export interface CoachGameConfig {
@@ -41,7 +44,12 @@ export interface CoachSetupDialogProps {
   initialCoach: CoachPersona;
   initialElo?: number;
   initialAssistance?: AssistanceLevel;
-  availableLocalEngines?: Array<{ id: string; name: string }>;
+  availableLocalEngines?: Array<{
+    id: string;
+    name: string;
+    elo?: number | null;
+    settings?: EngineSettings | null;
+  }>;
   initialOpponentEngineId?: string;
   packWarnings?: Array<{ file: string; error: string }>;
   onUserPackImported?: (coach: CoachPersona) => void;
@@ -256,21 +264,37 @@ export const CoachSetupDialog: React.FC<CoachSetupDialogProps> = ({
           />
         </div>
 
-        {availableLocalEngines.length > 1 && (
-          <Select
-            label="Motore per il Bot avversario (opzionale)"
-            description="Puoi usare Maia Chess o Rodent IV come avversario, mentre Stockfish resta Analista per Eval Bar e simbolini."
-            value={opponentEngineId}
-            onChange={(val) => setOpponentEngineId(val ?? "auto")}
-            data={[
-              { value: "auto", label: "Automatico (Stockfish + Stile Coach)" },
-              ...availableLocalEngines.map((e) => ({
-                value: e.id,
-                label: e.name,
-              })),
-            ]}
-          />
-        )}
+        {availableLocalEngines.length > 1 && (() => {
+          const autoResolved = resolvePreferredOpponentEngine(
+            availableLocalEngines,
+            selectedCoach,
+            elo,
+            "auto"
+          );
+          const autoUsesMaia = !!(autoResolved && isMaiaEngine(autoResolved));
+          const autoLabel = autoUsesMaia
+            ? `Automatico (${autoResolved.name} — stile umano per ${selectedCoach.displayName})`
+            : `Automatico (${autoResolved?.name ?? "Stockfish"} + Stile Coach)`;
+          return (
+            <Select
+              label="Motore per il Bot avversario (opzionale)"
+              description={
+                selectedCoach.preferredEngine === "maia"
+                  ? `${selectedCoach.displayName} usa automaticamente Maia Chess (Nodes = 1) per gioco umano; Stockfish resta Analista per Eval Bar e simbolini.`
+                  : "Puoi usare Maia Chess o Rodent IV come avversario, mentre Stockfish resta Analista per Eval Bar e simbolini."
+              }
+              value={opponentEngineId}
+              onChange={(val) => setOpponentEngineId(val ?? "auto")}
+              data={[
+                { value: "auto", label: autoLabel },
+                ...availableLocalEngines.map((e) => ({
+                  value: e.id,
+                  label: e.name,
+                })),
+              ]}
+            />
+          );
+        })()}
 
         <Group justify="flex-end" mt="md">
           <Button variant="default" onClick={onClose}>

@@ -130,6 +130,8 @@ export const coachPersonaSchema = z.object({
   openings: coachOpeningsSchema.optional(),
   voices: z.array(voicePackSchema).min(1, "at least one voice pack is required"),
   tts: coachTtsSchema.optional(),
+  /** Optional preferred local engine family for automatic bot selection */
+  preferredEngine: z.enum(["auto", "maia", "stockfish"]).optional(),
   /** Optional local audio files relative to appDataDir/coaches/ */
   customAudio: z.record(commentaryEventSchema, z.array(z.string()).optional()).optional(),
   isCustom: z.boolean().optional(),

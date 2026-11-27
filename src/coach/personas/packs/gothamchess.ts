@@ -26,6 +26,7 @@ export const gothamchessPersona: CoachPersona = {
     max: 2400,
     default: 1400,
   },
+  preferredEngine: "maia",
   openings: {
     asWhite: ["e4", "e5", "Nc3", "Nf6", "Bc4"],
     asBlack: {
