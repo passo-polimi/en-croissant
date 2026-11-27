@@ -1152,6 +1152,7 @@ impl VScalar for ScoutfishQueryScalar {
     }
 }
 
+#[allow(dead_code)]
 pub fn register_aix_udfs_on_manager(manager: &DuckdbConnectionManager) -> duckdb::Result<()> {
     manager.register_scalar_function::<MatchesFenScalar>("matches_fen")?;
     manager.register_scalar_function::<NextMoveAtFenScalar>("next_move_at_fen")?;

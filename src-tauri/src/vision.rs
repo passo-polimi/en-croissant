@@ -4,6 +4,7 @@ use candle_nn::{
 };
 use image::{ImageReader, Limits, RgbImage};
 use std::{path::Path, sync::Mutex};
+#[allow(unused_imports)]
 use tauri::Manager;
 
 #[tauri::command]
