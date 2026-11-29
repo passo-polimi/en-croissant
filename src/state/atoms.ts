@@ -141,29 +141,34 @@ const enginesFileStorage: AsyncStringStorage = {
             if (isAndroidPlatform()) {
                 try {
                     const parsed = JSON.parse(raw);
-                    if (Array.isArray(parsed) && parsed.length === 0) {
-                        const seeded = JSON.stringify(ANDROID_BUNDLED_ENGINES);
-                        await this.setItem(key, seeded);
-                        return seeded;
-                    }
-                    if (
-                        Array.isArray(parsed) &&
-                        parsed.some(
+                    if (Array.isArray(parsed)) {
+                        const existingIds = new Set(
+                            parsed
+                                .map((e) => (typeof e?.id === "string" ? e.id : null))
+                                .filter(Boolean),
+                        );
+                        const missingBundled = ANDROID_BUNDLED_ENGINES.filter(
+                            (b) => !existingIds.has(b.id),
+                        );
+                        const needsLoadedMigration = parsed.some(
                             (e) =>
                                 typeof e?.id === "string" &&
                                 e.id.startsWith("bundled-") &&
                                 e.loaded === false,
-                        )
-                    ) {
-                        const migrated = JSON.stringify(
-                            parsed.map((e) =>
-                                typeof e?.id === "string" && e.id.startsWith("bundled-")
-                                    ? { ...e, loaded: true }
-                                    : e,
-                            ),
                         );
-                        await this.setItem(key, migrated);
-                        return migrated;
+                        if (missingBundled.length > 0 || needsLoadedMigration) {
+                            const updated = [
+                                ...missingBundled,
+                                ...parsed.map((e) =>
+                                    typeof e?.id === "string" && e.id.startsWith("bundled-")
+                                        ? { ...e, loaded: true }
+                                        : e,
+                                ),
+                            ];
+                            const serialized = JSON.stringify(updated);
+                            await this.setItem(key, serialized);
+                            return serialized;
+                        }
                     }
                 } catch {
                     // fall through
