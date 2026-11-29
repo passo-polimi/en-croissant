@@ -448,6 +448,7 @@ function MobileBoardShell({
           overflow: "hidden",
         }}
       >
+        <div style={isLandscape ? { paddingRight: 52, flexShrink: 0 } : { flexShrink: 0 }}>
         <SegmentedControl
           size="xs"
           fullWidth
@@ -462,6 +463,7 @@ function MobileBoardShell({
             label: { minHeight: 36, display: "flex", alignItems: "center", justifyContent: "center" },
           }}
         />
+        </div>
         <Box
           style={{
             flex: 1,

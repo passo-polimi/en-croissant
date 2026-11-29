@@ -148,8 +148,9 @@ export function LandscapeNavDrawer() {
         position="right"
         size="xs"
         title="En Croissant"
+        styles={{ body: { paddingTop: 4, paddingBottom: 12 } }}
       >
-        <Stack gap="xs">
+        <Stack gap={4}>
           {allLinks.map((link) => {
             const Icon = link.icon;
             const isActive = match({ to: link.url, fuzzy: link.url !== "/" }) !== false;
@@ -160,9 +161,9 @@ export function LandscapeNavDrawer() {
                 to={link.url}
                 onClick={close}
                 variant={isActive ? "light" : "subtle"}
-                leftSection={<Icon size={20} />}
+                leftSection={<Icon size={18} />}
                 justify="flex-start"
-                h={44}
+                h={38}
                 fullWidth
               >
                 {t(`SideBar.${link.label}`)}
