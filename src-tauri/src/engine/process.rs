@@ -83,7 +83,12 @@ impl BaseEngine {
     pub async fn spawn(path: PathBuf) -> Result<Self, Error> {
         let resolved = resolve_engine_path(&path);
         let mut command = Command::new(&resolved);
-        command.current_dir(resolved.parent().unwrap_or(&resolved));
+        if let Some(parent) = resolved.parent() {
+            command.current_dir(parent);
+            #[cfg(target_os = "android")]
+            command.env("LD_LIBRARY_PATH", parent);
+        }
+        command.kill_on_drop(true);
         command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
