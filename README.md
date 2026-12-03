@@ -7,8 +7,8 @@
   <h1 align="center">En Croissant — Android Edition</h1>
 
   <p align="center">
-    Porting Android ARM64 &amp; restyling mobile-first di <strong>En Croissant</strong>, il toolkit scacchistico open-source.<br />
-    Analisi offline con Stockfish 17, bot umani Maia Chess, Modalità Coach e database DuckDB da milioni di partite — direttamente sullo smartphone.
+    Android ARM64 port &amp; mobile-first redesign of <strong>En Croissant</strong>, the open-source chess toolkit.<br />
+    Offline Stockfish 17 analysis, human-like Maia Chess bots, Coach Mode, and multi-million-game DuckDB databases — right on your phone.
   </p>
 
   <p align="center">
@@ -21,79 +21,79 @@
   </p>
 
   <p align="center">
-    <a href="#-funzionalita-principali">Funzionalità</a>
+    <a href="#-key-features">Features</a>
     ·
-    <a href="#-architettura--porting-android">Architettura</a>
+    <a href="#-architecture--android-port">Architecture</a>
     ·
-    <a href="#-compilazione-apk-da-sorgente">Compilazione APK</a>
+    <a href="#-building-the-apk-from-source">Build APK</a>
     ·
-    <a href="#-struttura-dei-branch">Branch</a>
+    <a href="#-branch-structure">Branches</a>
     ·
-    <a href="#-crediti--licenza">Crediti &amp; Licenza</a>
+    <a href="#-credits--license">Credits &amp; License</a>
   </p>
 </div>
 
 ---
 
 > [!NOTE]
-> Questo fork è basato sull'eccellente progetto originale [**En Croissant**](https://github.com/franciscoBSalgueiro/en-croissant) di Francisco Salgueiro.  
-> Il branch **`master`** rimane allineato alla versione Desktop originale; questo branch (**`restyling`**) è dedicato esclusivamente al **porting Android (APK)** e alla sua interfaccia mobile.
+> This fork is based on the awesome original [**En Croissant**](https://github.com/franciscoBSalgueiro/en-croissant) project by Francisco Salgueiro.  
+> The **`master`** branch stays aligned with the untouched upstream Desktop version; this branch (**`restyling`**) is dedicated exclusively to the **Android port (APK)** and its mobile UI.
 
 ---
 
-## ✨ Funzionalità Principali
+## ✨ Key Features
 
-### 📱 Interfaccia Mobile Omogenea & Tema Enhanced
-- **Design unificato stile Analisi:** tutte le modalità scacchiera (`Analysis`, `Play`, `Coach`, `Puzzles`) condividono la stessa barra compatta a icone + menu drawer `☰` inline, senza barre duplicate né pulsanti sovrapposti.
-- **Portrait & Landscape immersivo:** supporto a entrambi gli orientamenti con gestione nativa degli inset di sistema (`WindowInsetsCompat`) e modalità full-screen opzionale in landscape.
-- **Navigazione Android nativa:** il tasto Indietro chiude nell'ordine modali/drawer aperti, viste dettaglio, pagine secondarie e schede attive (riportando alla Home in un solo gesto), uscendo dall'app solo dalla schermata iniziale.
-- **Home personalizzabile:** toggle dedicati in *Impostazioni → Home* per scegliere quali sezioni mostrare all'avvio (`Play`, `Analysis`, `Repertoire`, `Import`, `Coach`, `Puzzles`, `Recent Files`).
-- **Tema scuro Enhanced:** palette moderna ad alto contrasto ispirata a Chess.com, animazioni fluide dei pezzi e colori semantici coerenti.
+### 📱 Unified Mobile UI & Enhanced Dark Theme
+- **Consistent Analysis-style layout:** every board view (`Analysis`, `Play`, `Coach`, `Puzzles`) shares the same compact icon tab bar with an inline `☰` drawer menu — no duplicate bars or overlapping buttons.
+- **Portrait & immersive Landscape:** supports both orientations with native system-bar inset handling (`WindowInsetsCompat`) and optional fullscreen mode in landscape.
+- **Native Android navigation:** the hardware/gesture Back button closes open modals/drawers, detail views, sub-pages, and active board tabs in order (returning cleanly to Home), exiting the app only from the Home screen.
+- **Customizable Home screen:** toggle individual sections in *Settings → Home* (`Play`, `Analysis`, `Repertoire`, `Import`, `Coach`, `Puzzles`, `Recent Files`).
+- **Enhanced dark palette:** high-contrast Chess.com-inspired dark styling, smooth piece animations, and consistent semantic colors.
 
-### 🧠 Motori Offline Pre-integrati (ARM64)
-Nessuna configurazione manuale richiesta: i binari nativi sono già inclusi nell'APK ed estratti in background.
+### 🧠 Pre-bundled Offline Engines (ARM64)
+Zero manual setup required — native ARM64 binaries are bundled inside the APK and extracted automatically in the background.
 
-| Motore | Ruolo | Dettagli |
+| Engine | Role | Details |
 |---|---|---|
-| **Stockfish 17** | Analisi, Eval Bar, Report & Avversario | Binario nativo `libstockfish.so` (`arm64-v8a`), pronto all'avvio |
-| **Maia Chess 1100 / 1500 / 1900** | Bot stile umano & Modalità Coach | `liblc0.so` + reti neurali `maia-*.pb.gz` (1 nodo per mossa, gioco realistico) |
-| **Motori Cloud** | Valutazione remota opzionale | Supporto a ChessDB e Lichess Cloud Eval |
+| **Stockfish 17** | Analysis, Eval Bar, Game Reports & Opponent | Native `libstockfish.so` (`arm64-v8a`), ready out of the box |
+| **Maia Chess 1100 / 1500 / 1900** | Human-like Bots & Coach Mode | `liblc0.so` + `maia-*.pb.gz` neural networks (1 node/move for realistic play) |
+| **Cloud Engines** | Optional remote evaluation | Supports ChessDB and Lichess Cloud Eval |
 
-### 🎓 Modalità Coach
-- Sfida bot calibrati per fascia Elo (400 – 2400) e personalità distinte (con possibilità di importare pacchetti coach `.json` personalizzati dalle Impostazioni).
-- **Assistenza configurabile** (*Sfida*, *Amichevole*, *Assistita*) con commenti in tempo reale, *Blunder Guard*, indizi progressivi, analisi delle minacce (*Cosa minaccia?*) e riepilogo di fine partita collegato direttamente all'analisi completa.
+### 🎓 Coach Mode
+- Play against Elo-calibrated bots (400 – 2400) with distinct personalities, plus custom `.json` coach pack import from Settings.
+- **Configurable assistance** (*Challenge*, *Friendly*, *Assisted*) featuring real-time commentary, *Blunder Guard*, progressive hints, threat analysis (*What's the threat?*), and a post-game summary linked directly to full game analysis.
 
-### 📊 Analisi, Database, Puzzle & Strumenti
-- **Analisi & Report:** valutazione multi-linea, grafico CP / WDL, percentuali di accuratezza e ACPL per Bianco e Nero, classificazione delle mosse e notazione interattiva full-width.
-- **Database DuckDB offline:** apertura e ricerca in database da milioni di partite (es. *Lumbra's GigaBase*) grazie alle UDF scacchistiche Rust (`aix_udf`) compilate nativamente per Android e al supporto Scudo ARM64 (Android 15).
-- **Storage Access Framework (`content://`):** importazione ed esportazione PGN/archivi compatibile con il filesystem Android moderno tramite `tauri-plugin-android-fs`.
-- **Allenamento Tattico & Vision:** database di puzzle filtrabili per rating e tema, gestione account **Lichess** e **Chess.com**, importazione da PGN/FEN/URL e riconoscimento posizione da immagine (`ChessQ Lite`).
+### 📊 Analysis, Databases, Puzzles & Tools
+- **Analysis & Reports:** multi-PV engine lines, CP / WDL evaluation graph, White & Black accuracy percentages and ACPL, move classifications, and full-width interactive move notation.
+- **Offline DuckDB Databases:** browse and search multi-million-game databases (e.g., *Lumbra's GigaBase*) powered by native Rust chess UDFs (`aix_udf`) compiled for Android with Android 15 ARM64 Scudo support.
+- **Storage Access Framework (`content://`):** modern Android file import/export for PGNs and archives via `tauri-plugin-android-fs`.
+- **Tactics & Vision:** filterable puzzle databases by rating and theme, **Lichess** and **Chess.com** account sync, PGN/FEN/URL import, and board-position recognition from images (`ChessQ Lite`).
 
 ---
 
-## 🛠 Architettura & Porting Android
+## 🛠 Architecture & Android Port
 
-| Layer | Tecnologie |
+| Layer | Stack |
 |---|---|
 | **Frontend** | React 19, TypeScript, Mantine UI, Jotai, TanStack Router, Chessground, Chessops, Vite |
-| **Core Backend** | Rust (Tauri v2), Tokio, Shakmaty, DuckDB + UDF Rust (`aix_udf`), Candle (`ChessQ Lite`), Reqwest (`rustls-webpki-roots`) |
-| **Native Android** | Kotlin (`MainActivity.kt` + `AndroidBridge`), Gradle, `tauri-plugin-android-fs`, ProGuard keep rules per release |
-| **Target ABI** | `arm64-v8a` (Android 7.0+ / API 24+, testato su Android 15) |
+| **Core Backend** | Rust (Tauri v2), Tokio, Shakmaty, DuckDB + Rust UDFs (`aix_udf`), Candle (`ChessQ Lite`), Reqwest (`rustls-webpki-roots`) |
+| **Native Android** | Kotlin (`MainActivity.kt` + `AndroidBridge`), Gradle, `tauri-plugin-android-fs`, release ProGuard keep rules |
+| **Target ABI** | `arm64-v8a` (Android 7.0+ / API 24+, tested on Android 15) |
 
 ---
 
-## 🚀 Compilazione APK da Sorgente
+## 🚀 Building the APK from Source
 
-### Prerequisiti
+### Prerequisites
 - **Node.js** + **pnpm**
-- **Rust** con target Android:
+- **Rust** with the Android ARM64 target:
   ```bash
   rustup target add aarch64-linux-android
   ```
 - **JDK 21** (`JAVA_HOME`)
-- **Android SDK & NDK** (`ANDROID_HOME`, `NDK_HOME`, testato con NDK `28.x`)
+- **Android SDK & NDK** (`ANDROID_HOME`, `NDK_HOME`, tested with NDK `28.x`)
 
-### Build rapida (ARM64 Debug APK)
+### Quick Build (ARM64 Debug APK)
 
 ```bash
 git clone -b restyling https://github.com/passo-polimi/en-croissant.git
@@ -101,53 +101,53 @@ cd en-croissant
 pnpm install
 ```
 
-Su **Linux / macOS** (o **Windows con Developer Mode attivo**):
+On **Linux / macOS** (or **Windows with Developer Mode enabled**):
 ```bash
 TAURI_ENV_PLATFORM=android pnpm tauri android build --debug --apk --target aarch64
 ```
 
-Su **Windows senza permessi di symlink** (PowerShell):
+On **Windows without symlink privileges** (PowerShell):
 ```powershell
 $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
-$env:NDK_HOME = "$env:LOCALAPPDATA\Android\Sdk\ndk\<VERSIONE_NDK>"
+$env:NDK_HOME = "$env:LOCALAPPDATA\Android\Sdk\ndk\<NDK_VERSION>"
 $env:TAURI_ENV_PLATFORM = "android"
 
-# 1. Compila frontend (incorporato in libapp_lib.so) e libreria Rust ARM64
+# 1. Build frontend (embedded into libapp_lib.so) and ARM64 Rust library
 pnpm tauri android build --debug --apk --target aarch64
 
-# 2. Copia libapp_lib.so e assembla l'APK con Gradle
+# 2. Copy libapp_lib.so and assemble the APK with Gradle
 Copy-Item "src-tauri\target\aarch64-linux-android\debug\libapp_lib.so" `
           "src-tauri\gen\android\app\src\main\jniLibs\arm64-v8a\libapp_lib.so" -Force
 cd src-tauri\gen\android
 .\gradlew.bat assembleArm64Debug -x rustBuildArm64Debug
 ```
 
-L'APK generato si trova in:
+The built APK will be located at:
 ```text
 src-tauri/gen/android/app/build/outputs/apk/arm64/debug/app-arm64-debug.apk
 ```
 
-Per installarlo su un dispositivo collegato via ADB:
+Install it on a connected device via ADB:
 ```powershell
 adb install -r src-tauri/gen/android/app/build/outputs/apk/arm64/debug/app-arm64-debug.apk
 ```
 
 > [!TIP]
-> Per i binari nativi Android di Stockfish e dettagli sull'allineamento ELF 16 KB (Android 15+), consulta [`scripts/build-stockfish-android.sh`](./scripts/build-stockfish-android.sh) e [`docs/android/elf-alignment.md`](./docs/android/elf-alignment.md).
+> For building native Android Stockfish binaries and 16 KB ELF alignment notes (Android 15+), see [`scripts/build-stockfish-android.sh`](./scripts/build-stockfish-android.sh) and [`docs/android/elf-alignment.md`](./docs/android/elf-alignment.md).
 
 ---
 
-## 🌿 Struttura dei Branch
+## 🌿 Branch Structure
 
-| Branch | Scopo |
+| Branch | Purpose |
 |---|---|
-| `master` | Versione Desktop originale di En Croissant (non modificata) |
-| `restyling` | Porting Android ARM64, UI mobile unificata, fix SAF/DuckDB/motori |
+| `master` | Upstream En Croissant Desktop version (untouched) |
+| `restyling` | Android ARM64 port, unified mobile UI, SAF/DuckDB/engine fixes |
 
 ---
 
-## 🙏 Crediti & Licenza
+## 🙏 Credits & License
 
-- Progetto originale: [**franciscoBSalgueiro/en-croissant**](https://github.com/franciscoBSalgueiro/en-croissant) — se apprezzi En Croissant, considera di supportarne lo sviluppo su [encroissant.org/support](https://encroissant.org/support).
-- Motori scacchistici: [Stockfish](https://stockfishchess.org/), [Leela Chess Zero (Lc0)](https://lczero.org/) e [Maia Chess](https://maiachess.com/).
-- Distribuito sotto licenza [**GNU GPL-3.0**](./LICENSE). Alcuni set di pezzi inclusi sono distribuiti con licenze separate.
+- Original project: [**franciscoBSalgueiro/en-croissant**](https://github.com/franciscoBSalgueiro/en-croissant) — if you enjoy En Croissant, consider supporting its development at [encroissant.org/support](https://encroissant.org/support).
+- Chess engines: [Stockfish](https://stockfishchess.org/), [Leela Chess Zero (Lc0)](https://lczero.org/), and [Maia Chess](https://maiachess.com/).
+- Licensed under the [**GNU GPL-3.0**](./LICENSE). Some bundled chess piece sets are distributed under separate licenses.
