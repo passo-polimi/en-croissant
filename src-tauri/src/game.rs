@@ -1,6 +1,5 @@
 use std::{
     collections::HashMap,
-    fs::File,
     io::{BufRead, BufReader, Cursor, Read, Write},
     ops::ControlFlow,
     path::PathBuf,

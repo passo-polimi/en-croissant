@@ -35,39 +35,3 @@
 [data-mantine-color-scheme="dark"] .active {
   color: var(--mantine-color-white);
 }
-
-.bottomBar {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-around;
-  width: 100%;
-  height: 100%;
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-}
-
-.bottomLink {
-  flex: 1;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  border-top: 2px solid transparent;
-  text-decoration: none;
-  font-size: 10px;
-}
-
-[data-mantine-color-scheme="light"] .bottomLink {
-  color: var(--mantine-color-gray-7);
-}
-
-[data-mantine-color-scheme="dark"] .bottomLink {
-  color: var(--mantine-color-dark-0);
-}
-
-.bottomActive {
-  border-top-color: var(--mantine-primary-color-filled);
-  color: var(--mantine-primary-color-filled) !important;
-}
