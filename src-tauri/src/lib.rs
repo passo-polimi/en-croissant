@@ -61,7 +61,7 @@ use crate::{
         delete_duplicated_games, edit_db_info, get_db_info, get_games, get_players, merge_players,
         write_db_game,
     },
-    fs::{download_file, file_exists, get_file_metadata},
+    fs::{download_file, file_exists, get_file_metadata, write_bytes_to_path, write_text_to_path},
     opening::{
         get_opening_from_fen, get_opening_from_fens, get_opening_from_name, search_opening_name,
     },
@@ -125,6 +125,7 @@ fn kill_all_active_engines(app: &tauri::AppHandle) {
             process.kill_sync();
         }
     }
+    state.game_manager.kill_all_sync();
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -174,6 +175,8 @@ pub fn run() {
             db::collection::delete_collection,
             authenticate,
             write_game,
+            write_bytes_to_path,
+            write_text_to_path,
             download_file,
             get_tournaments,
             get_db_info,
@@ -350,6 +353,9 @@ fn is_bmi2_compatible() -> bool {
 #[tauri::command]
 #[specta::specta]
 fn memory_size() -> u32 {
-    let total_bytes = sysinfo::System::new_all().total_memory();
+    let total_bytes = sysinfo::System::new_with_specifics(
+        sysinfo::RefreshKind::new().with_memory(),
+    )
+    .total_memory();
     (total_bytes / 1024 / 1024) as u32
 }

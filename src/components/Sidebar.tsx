@@ -18,6 +18,7 @@ import cx from "clsx";
 import { useAtom } from "jotai";
 import { useTranslation } from "react-i18next";
 import { activeTabAtom, tabsAtom } from "@/state/atoms";
+import { cleanupTabResources } from "@/utils/androidBack";
 import { createTab } from "@/utils/tabs";
 import classes from "./Sidebar.module.css";
 
@@ -111,7 +112,7 @@ export function BottomBar() {
   );
 }
 
-export function LandscapeNavDrawer() {
+export function LandscapeNavDrawer({ inline = false }: { inline?: boolean } = {}) {
   const [opened, { open, close }] = useDisclosure(false);
   const { t } = useTranslation();
   const match = useMatchRoute();
@@ -126,19 +127,23 @@ export function LandscapeNavDrawer() {
   return (
     <>
       <ActionIcon
-        variant="filled"
-        color="dark"
-        size={44}
+        variant={inline ? "subtle" : "filled"}
+        color={inline ? "gray" : "dark"}
+        size={inline ? 36 : 44}
         radius="md"
         aria-label="Menu"
         onClick={open}
-        style={{
-          position: "fixed",
-          top: "calc(env(safe-area-inset-top, 0px) + 6px)",
-          right: "calc(env(safe-area-inset-right, 0px) + 6px)",
-          zIndex: 200,
-          opacity: 0.88,
-        }}
+        style={
+          inline
+            ? { flexShrink: 0 }
+            : {
+                position: "fixed",
+                top: "calc(var(--safe-top, 0px) + 6px)",
+                right: "calc(env(safe-area-inset-right, 0px) + 6px)",
+                zIndex: 200,
+                opacity: 0.88,
+              }
+        }
       >
         <IconMenu2 size={20} />
       </ActionIcon>
@@ -148,9 +153,17 @@ export function LandscapeNavDrawer() {
         position="right"
         size="xs"
         title="En Croissant"
-        styles={{ body: { paddingTop: 4, paddingBottom: 12 } }}
+        styles={{
+          body: {
+            paddingTop: 4,
+            paddingBottom: "calc(12px + var(--safe-bottom, 0px))",
+            height: "calc(100% - 54px)",
+            display: "flex",
+            flexDirection: "column",
+          },
+        }}
       >
-        <Stack gap={4}>
+        <Stack gap={4} style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
           {allLinks.map((link) => {
             const Icon = link.icon;
             const isActive = match({ to: link.url, fuzzy: link.url !== "/" }) !== false;
@@ -163,16 +176,17 @@ export function LandscapeNavDrawer() {
                 variant={isActive ? "light" : "subtle"}
                 leftSection={<Icon size={18} />}
                 justify="flex-start"
-                h={38}
+                h={40}
                 fullWidth
+                style={{ flexShrink: 0 }}
               >
                 {t(`SideBar.${link.label}`)}
               </Button>
             );
           })}
-          <Divider my="xs" label="Schede" labelPosition="left" />
+          <Divider my={4} label={t("SideBar.Tabs", { defaultValue: "Tabs" })} labelPosition="left" />
           {tabs.map((tab) => (
-            <Group key={tab.value} gap={4} wrap="nowrap">
+            <Group key={tab.value} gap={4} wrap="nowrap" style={{ flexShrink: 0 }}>
               <Button
                 variant={activeTab === tab.value ? "light" : "subtle"}
                 size="sm"
@@ -186,7 +200,7 @@ export function LandscapeNavDrawer() {
                 }}
               >
                 <Text size="sm" truncate>
-                  {tab.name}
+                  {t(tab.name, { defaultValue: tab.name })}
                 </Text>
               </Button>
               {tabs.length > 1 && (
@@ -194,13 +208,14 @@ export function LandscapeNavDrawer() {
                   variant="subtle"
                   color="gray"
                   size={40}
-                  aria-label="Chiudi scheda"
+                  aria-label={t("Common.Close", { defaultValue: "Close" })}
                   onClick={() => {
                     const remaining = tabs.filter((x) => x.value !== tab.value);
                     setTabs(remaining);
                     if (activeTab === tab.value && remaining[0]) {
                       setActiveTab(remaining[0].value);
                     }
+                    void cleanupTabResources(tab.value);
                   }}
                 >
                   <IconX size={16} />
@@ -210,9 +225,10 @@ export function LandscapeNavDrawer() {
           ))}
           <Button
             variant="light"
-            color="green"
             leftSection={<IconPlus size={18} />}
-            h={44}
+            h={42}
+            mt={4}
+            style={{ flexShrink: 0 }}
             onClick={() => {
               createTab({
                 tab: { name: t("Tab.NewTab"), type: "new" },

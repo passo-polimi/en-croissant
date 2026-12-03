@@ -48,10 +48,16 @@ cg-board square.oc.move-dest:hover {
 }
 
 :root {
-  --safe-top: env(safe-area-inset-top, 0px);
-  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --android-safe-top: 0px;
+  --android-safe-bottom: 0px;
+  --safe-top: max(env(safe-area-inset-top, 0px), var(--android-safe-top, 0px));
+  --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--android-safe-bottom, 0px));
   --safe-left: env(safe-area-inset-left, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
+}
+
+html[data-immersive="true"] {
+  --safe-top: 0px;
 }
 
 html,
@@ -63,4 +69,37 @@ body {
 
 .mantine-ScrollArea-viewport {
   overscroll-behavior: none;
+}
+
+/* Fallback physical properties for older Android WebView (< Chromium 88) */
+.mantine-Input-section[data-position="left"] {
+  left: var(--left-section-start, 1px);
+  right: auto;
+}
+
+.mantine-Input-section[data-position="right"] {
+  left: auto;
+  right: var(--right-section-end, 1px);
+}
+
+.mantine-Slider-markWrapper {
+  left: calc(var(--mark-offset) - var(--slider-size) / 2);
+}
+
+/* Prevent hover tooltips from getting stuck open on touch screens */
+@media (hover: none), (pointer: coarse) {
+  .mantine-Tooltip-tooltip {
+    display: none !important;
+  }
+}
+
+/* Keep full-screen modals and drawers below status bar & above gesture bar on mobile */
+.mantine-Modal-content[data-full-screen="true"] .mantine-Modal-header,
+.mantine-Drawer-content .mantine-Drawer-header {
+  padding-top: calc(var(--safe-top) + 0.5rem);
+}
+
+.mantine-Modal-content[data-full-screen="true"] .mantine-Modal-body,
+.mantine-Drawer-content .mantine-Drawer-body {
+  padding-bottom: calc(var(--safe-bottom) + 0.75rem);
 }

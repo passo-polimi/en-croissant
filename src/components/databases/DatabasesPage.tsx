@@ -1,4 +1,6 @@
 import { useMobileLayout } from "@/hooks/useMobileLayout";
+import { useAndroidBackHandler } from "@/utils/androidBack";
+import { MobilePageHeader } from "@/components/common/MobilePageHeader";
 import { IconArrowLeft } from "@tabler/icons-react";
 import {
   ActionIcon,
@@ -108,12 +110,33 @@ export default function DatabasesPage() {
     setReferenceDatabase((current) => (current === database.file ? null : database.file));
   }
   const navigate = useNavigate();
-  const isPortrait = useMobileLayout() === "portrait";
+  const layoutMode = useMobileLayout();
+  const isMobile = layoutMode !== "desktop";
+  const isPortrait = layoutMode === "portrait";
   const showList = !isPortrait || selectedDatabase === null;
   const showDetail = !isPortrait || selectedDatabase !== null;
 
+  useAndroidBackHandler(isPortrait && selectedDatabase !== null, () => setSelected(null));
+
   return (
-    <Stack h="100%">
+    <Stack h="100%" gap={isMobile ? 0 : undefined}>
+      {isMobile ? (
+        <MobilePageHeader
+          title={
+            isPortrait && selectedDatabase
+              ? selectedDatabase.type === "success"
+                ? selectedDatabase.title
+                : selectedDatabase.filename
+              : t("SideBar.Databases", { defaultValue: "Databases" })
+          }
+          onBack={isPortrait && selectedDatabase ? () => setSelected(null) : undefined}
+        />
+      ) : (
+        <Group align="baseline" py="sm" pl="lg">
+          <Title>{t("SideBar.Databases", { defaultValue: "Databases" })}</Title>
+          <OpenFolderButton base="Database" folder="db" />
+        </Group>
+      )}
       <ConfirmModal
         title={t("Databases.Delete.Title")}
         description={t("Databases.Delete.Message")}
@@ -311,19 +334,18 @@ export default function DatabasesPage() {
             </Center>
           </Paper>
         ) : (
-          <Paper withBorder style={{ borderWidth: 2 }} p="md" h="100%">
-            {isPortrait && (
-              <Button
-                variant="subtle"
-                size="sm"
-                leftSection={<IconArrowLeft size={16} />}
-                onClick={() => setSelected(null)}
-                mb="xs"
-              >
-                {t("Databases.Title")}
-              </Button>
-            )}
-            <ScrollArea h="100%" offsetScrollbars>
+          <Paper
+            withBorder
+            style={{
+              borderWidth: isMobile ? 1 : 2,
+              display: "flex",
+              flexDirection: "column",
+              overflow: "hidden",
+            }}
+            p={isMobile ? "sm" : "md"}
+            h="100%"
+          >
+            <ScrollArea style={{ flex: 1, minHeight: 0 }} offsetScrollbars>
               <Stack>
                 {selectedDatabase.type === "error" ? (
                   <>
@@ -688,7 +710,7 @@ function PlayerMerger({ selectedDatabase }: { selectedDatabase: DatabaseInfo }) 
         {t("Databases.Settings.MergePlayers")}
       </Text>
       <Text fz="sm">{t("Databases.Settings.MergePlayers.Desc")}</Text>
-      <Group grow>
+      <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="xs">
         <PlayerSearchInput
           label={t("Databases.Player.One")}
           file={selectedDatabase.file}
@@ -699,6 +721,7 @@ function PlayerMerger({ selectedDatabase }: { selectedDatabase: DatabaseInfo }) 
           loading={loading}
           onClick={mergePlayers}
           rightSection={<IconArrowRight size="1rem" />}
+          style={{ alignSelf: "end" }}
         >
           {t("Databases.Settings.Merge")}
         </Button>
@@ -708,7 +731,7 @@ function PlayerMerger({ selectedDatabase }: { selectedDatabase: DatabaseInfo }) 
           value={player2}
           setValue={setPlayer2}
         />
-      </Group>
+      </SimpleGrid>
     </Stack>
   );
 }

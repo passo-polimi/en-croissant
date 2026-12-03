@@ -152,18 +152,23 @@ const enginesFileStorage: AsyncStringStorage = {
                         );
                         const needsLoadedMigration = parsed.some(
                             (e) =>
-                                typeof e?.id === "string" &&
-                                e.id.startsWith("bundled-") &&
-                                e.loaded === false,
+                                (e?.id === "bundled-stockfish-android" && e.loaded === false) ||
+                                (typeof e?.id === "string" &&
+                                    e.id.startsWith("bundled-maia-") &&
+                                    e.loaded === true),
                         );
                         if (missingBundled.length > 0 || needsLoadedMigration) {
                             const updated = [
                                 ...missingBundled,
-                                ...parsed.map((e) =>
-                                    typeof e?.id === "string" && e.id.startsWith("bundled-")
-                                        ? { ...e, loaded: true }
-                                        : e,
-                                ),
+                                ...parsed.map((e) => {
+                                    if (e?.id === "bundled-stockfish-android") {
+                                        return { ...e, loaded: true };
+                                    }
+                                    if (typeof e?.id === "string" && e.id.startsWith("bundled-maia-")) {
+                                        return { ...e, loaded: false, enabled: false };
+                                    }
+                                    return e;
+                                }),
                             ];
                             const serialized = JSON.stringify(updated);
                             await this.setItem(key, serialized);
@@ -265,9 +270,35 @@ export const materialDisplayAtom = atomWithStorage<"diff" | "all" | "none">(
     "material-display",
     "diff",
 );
-export const defaultPanelTabAtom = atomWithStorage<"analysis" | "database" | "annotate" | "info">(
+export const defaultPanelTabAtom = atomWithStorage<
+    "engines" | "report" | "moves" | "analysis" | "database" | "annotate" | "info"
+>(
     "default-panel-tab",
-    "info",
+    "engines",
+    undefined,
+    { getOnInit: true },
+);
+export interface HomeCardsVisibility {
+    play: boolean;
+    analysis: boolean;
+    repertoire: boolean;
+    import: boolean;
+    coach: boolean;
+    puzzles: boolean;
+    recentFiles: boolean;
+}
+export const DEFAULT_HOME_CARDS_VISIBILITY: HomeCardsVisibility = {
+    play: true,
+    analysis: true,
+    repertoire: true,
+    import: true,
+    coach: true,
+    puzzles: true,
+    recentFiles: true,
+};
+export const homeCardsVisibilityAtom = atomWithStorage<HomeCardsVisibility>(
+    "home-cards-visibility",
+    DEFAULT_HOME_CARDS_VISIBILITY,
     undefined,
     { getOnInit: true },
 );
@@ -485,7 +516,9 @@ export const currentShowVariationsAtom = tabValue(showVariationsFamily);
 // A board shows the tab chosen in Settings until another one is picked (repertoires open
 // on "practice")
 export const tabFamily = atomFamily((_tab: string) =>
-    atomWithDefault<string>((get) => get(defaultPanelTabAtom)),
+    atomWithDefault<string>((get) =>
+        get(isCompactLayoutAtom) ? "engines" : get(defaultPanelTabAtom),
+    ),
 );
 export const currentTabSelectedAtom = tabValue(tabFamily);
 

@@ -27,8 +27,8 @@ export const ANDROID_BUNDLED_ENGINES: LocalEngine[] = [
         path: "bundled:lc0",
         image: null,
         elo: 1100,
-        loaded: true,
-        enabled: true,
+        loaded: false,
+        enabled: false,
         go: { t: "Nodes", c: 1 },
         settings: [
             { name: "WeightsFile", value: "bundled:maia-1100.pb.gz" },
@@ -43,8 +43,8 @@ export const ANDROID_BUNDLED_ENGINES: LocalEngine[] = [
         path: "bundled:lc0",
         image: null,
         elo: 1500,
-        loaded: true,
-        enabled: true,
+        loaded: false,
+        enabled: false,
         go: { t: "Nodes", c: 1 },
         settings: [
             { name: "WeightsFile", value: "bundled:maia-1500.pb.gz" },
@@ -59,8 +59,8 @@ export const ANDROID_BUNDLED_ENGINES: LocalEngine[] = [
         path: "bundled:lc0",
         image: null,
         elo: 1900,
-        loaded: true,
-        enabled: true,
+        loaded: false,
+        enabled: false,
         go: { t: "Nodes", c: 1 },
         settings: [
             { name: "WeightsFile", value: "bundled:maia-1900.pb.gz" },

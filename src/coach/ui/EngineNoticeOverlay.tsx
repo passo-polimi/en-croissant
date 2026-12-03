@@ -83,8 +83,8 @@ export function EngineNoticeOverlay({
       style={{
         position: "fixed",
         top: isLandscape
-          ? "calc(env(safe-area-inset-top, 0px) + 8px)"
-          : "calc(env(safe-area-inset-top, 0px) + 46px)",
+          ? "calc(var(--safe-top, 0px) + 8px)"
+          : "calc(var(--safe-top, 0px) + 46px)",
         right: isLandscape ? "calc(env(safe-area-inset-right, 0px) + 12px)" : "12px",
         left: isLandscape ? "auto" : "12px",
         maxWidth: 420,
@@ -100,22 +100,28 @@ export function EngineNoticeOverlay({
         icon={<IconAlertTriangle size={18} />}
         title={
           <Group justify="space-between" wrap="nowrap" gap="xs">
-            <Text fw={700} size="sm">
+            <Text fw={700} size="sm" c="white">
               {title}
             </Text>
             <ActionIcon
-              variant="subtle"
-              color="dark"
-              size={44}
-              aria-label="Chiudi avviso motore"
+              variant="filled"
+              color="rgba(0, 0, 0, 0.25)"
+              c="white"
+              size={32}
+              radius="xl"
+              aria-label="Close engine notice"
               onClick={handleDismiss}
-              style={{ marginTop: -8, marginRight: -8 }}
+              style={{ marginTop: -4, marginRight: -4, flexShrink: 0 }}
             >
-              <IconX size={18} />
+              <IconX size={16} />
             </ActionIcon>
           </Group>
         }
-        styles={{ body: { width: "100%" } }}
+        styles={{
+          body: { width: "100%" },
+          label: { width: "100%" },
+          wrapper: { width: "100%" },
+        }}
       >
         <Stack gap="xs">
           <Text size="xs">{description}</Text>

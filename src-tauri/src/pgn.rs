@@ -155,11 +155,12 @@ fn ignore_bom(reader: &mut BufReader<File>) -> io::Result<u64> {
 #[specta::specta]
 pub async fn count_pgn_games(
     file: PathBuf,
+    app: tauri::AppHandle,
     state: tauri::State<'_, AppState>,
 ) -> Result<i32, Error> {
     let files_string = file.to_string_lossy().to_string();
 
-    let file = File::open(&file)?;
+    let file = crate::fs::open_readable_file(&app, &file)?;
 
     let mut parser = PgnParser::new(file.try_clone()?);
 
@@ -188,15 +189,16 @@ pub async fn read_games(
     file: PathBuf,
     start: i32,
     end: i32,
+    app: tauri::AppHandle,
     state: tauri::State<'_, AppState>,
 ) -> Result<Vec<String>, Error> {
-    let file_r = File::open(&file)?;
+    let file_r = crate::fs::open_readable_file(&app, &file)?;
 
     let mut parser = PgnParser::new(file_r.try_clone()?);
 
     parser.offset_by_index(start as usize, &state, &file.to_string_lossy().to_string())?;
 
-    let mut games: Vec<String> = Vec::with_capacity((end - start) as usize);
+    let mut games: Vec<String> = Vec::with_capacity(end.saturating_sub(start) as usize);
 
     for _ in start..=end {
         let game = parser.read_game()?;
@@ -213,9 +215,10 @@ pub async fn read_games(
 pub async fn delete_game(
     file: PathBuf,
     n: i32,
+    app: tauri::AppHandle,
     state: tauri::State<'_, AppState>,
 ) -> Result<(), Error> {
-    let file_r = File::open(&file)?;
+    let file_r = crate::fs::open_readable_file(&app, &file)?;
 
     let mut parser = PgnParser::new(file_r.try_clone()?);
 
@@ -225,18 +228,40 @@ pub async fn delete_game(
 
     parser.skip_games(1)?;
 
-    let mut file_w = OpenOptions::new().write(true).open(file)?;
+    let is_content = crate::fs::is_content_uri(&file);
+    if is_content {
+        use tauri::Manager;
+        let cache_dir = app.path().app_cache_dir()?;
+        std::fs::create_dir_all(&cache_dir)?;
+        let mut tmpf = tempfile::tempfile_in(&cache_dir)?;
+        let mut src = file_r.try_clone()?;
+        src.seek(SeekFrom::Start(0))?;
+        io::copy(&mut src.take(starting_bytes), &mut tmpf)?;
+        write_to_end(&mut parser.reader, &mut tmpf, true)?;
+        tmpf.seek(SeekFrom::Start(0))?;
+        let mut file_w = crate::fs::open_writable_file(&app, &file, true)?;
+        io::copy(&mut tmpf, &mut file_w)?;
+        file_w.flush()?;
+        return Ok(());
+    }
+
+    let mut file_w = crate::fs::open_writable_file(&app, &file, false)?;
 
     file_w.seek(SeekFrom::Start(starting_bytes))?;
 
-    write_to_end(&mut parser.reader, &mut file_w)?;
+    write_to_end(&mut parser.reader, &mut file_w, true)?;
     Ok(())
 }
 
-fn write_to_end<R: Read>(reader: &mut R, writer: &mut File) -> io::Result<()> {
+fn write_to_end<R: Read>(reader: &mut R, writer: &mut File, truncate_len: bool) -> io::Result<()> {
     io::copy(reader, writer)?;
-    let end = writer.stream_position()?;
-    writer.set_len(end)?;
+    if truncate_len {
+        let end = writer.stream_position()?;
+        writer.set_len(end)?;
+    } else {
+        let end = writer.stream_position()?;
+        let _ = writer.set_len(end);
+    }
     Ok(())
 }
 
@@ -246,17 +271,49 @@ pub async fn write_game(
     file_path: String,
     n: i32,
     pgn: String,
+    app: tauri::AppHandle,
     state: tauri::State<'_, AppState>,
 ) -> Result<(), Error> {
-    let file = PathBuf::from(file_path);
-    if !file.exists() {
+    let file = PathBuf::from(&file_path);
+    let is_content = crate::fs::is_content_uri(&file);
+
+    if !is_content && !file.exists() {
+        if let Some(parent) = file.parent() {
+            if !parent.as_os_str().is_empty() && !parent.exists() {
+                std::fs::create_dir_all(parent)?;
+            }
+        }
         File::create(&file)?;
+    }
+
+    use tauri::Manager;
+    let cache_dir = app.path().app_cache_dir()?;
+    std::fs::create_dir_all(&cache_dir)?;
+    let mut tmpf = tempfile::tempfile_in(&cache_dir)?;
+    if is_content {
+        // Brand-new SAF URIs may be empty; read existing games if readable
+        if let Ok(mut file_r) = crate::fs::open_readable_file(&app, &file) {
+            io::copy(&mut file_r.try_clone()?, &mut tmpf)?;
+            file_r.seek(SeekFrom::Start(0))?;
+            let mut parser = PgnParser::new(file_r.try_clone()?);
+            parser.offset_by_index(n as usize, &state, &file_path)?;
+            tmpf.seek(SeekFrom::Start(parser.position()?))?;
+            tmpf.write_all(pgn.as_bytes())?;
+            parser.skip_games(1)?;
+            write_to_end(&mut parser.reader, &mut tmpf, true)?;
+        } else {
+            tmpf.write_all(pgn.as_bytes())?;
+        }
+        tmpf.seek(SeekFrom::Start(0))?;
+        let mut file_w = crate::fs::open_writable_file(&app, &file, true)?;
+        io::copy(&mut tmpf, &mut file_w)?;
+        file_w.flush()?;
+        return Ok(());
     }
 
     let mut file_r = File::open(&file)?;
     let mut file_w = OpenOptions::new().write(true).open(&file)?;
 
-    let mut tmpf = tempfile::tempfile()?;
     io::copy(&mut file_r.try_clone()?, &mut tmpf)?;
 
     file_r.seek(SeekFrom::Start(0))?;
@@ -269,11 +326,11 @@ pub async fn write_game(
 
     parser.skip_games(1)?;
 
-    write_to_end(&mut parser.reader, &mut tmpf)?;
+    write_to_end(&mut parser.reader, &mut tmpf, true)?;
 
     tmpf.seek(SeekFrom::Start(0))?;
 
-    write_to_end(&mut tmpf, &mut file_w)?;
+    write_to_end(&mut tmpf, &mut file_w, true)?;
 
     Ok(())
 }

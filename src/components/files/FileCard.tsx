@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { commands } from "@/bindings";
 import { activeTabAtom, tabsAtom } from "@/state/atoms";
+import { useMobileLayout } from "@/hooks/useMobileLayout";
 import { openFile } from "@/utils/files";
 import { capitalize } from "@/utils/format";
 import { unwrap } from "@/utils/unwrap";
@@ -25,6 +26,7 @@ function FileCard({
   toggleEditModal: () => void;
 }) {
   const { t } = useTranslation();
+  const isMobile = useMobileLayout() !== "desktop";
 
   const [, setTabs] = useAtom(tabsAtom);
   const setActiveTab = useSetAtom(activeTabAtom);
@@ -65,15 +67,15 @@ function FileCard({
       <Divider />
 
       <Group align="center" grow px="xs">
-        <Group>
+        <Group gap={isMobile ? "xs" : undefined}>
           <Tooltip label={t("Common.Open")}>
-            <ActionIcon size="sm" onClick={openGame}>
-              <IconZoomCheck />
+            <ActionIcon size={isMobile ? "lg" : "sm"} variant={isMobile ? "light" : undefined} onClick={openGame}>
+              <IconZoomCheck size={isMobile ? 18 : undefined} />
             </ActionIcon>
           </Tooltip>
           <Tooltip label={t("Files.EditMetadata")}>
-            <ActionIcon size="sm" onClick={() => toggleEditModal()}>
-              <IconEdit />
+            <ActionIcon size={isMobile ? "lg" : "sm"} variant={isMobile ? "default" : undefined} onClick={() => toggleEditModal()}>
+              <IconEdit size={isMobile ? 18 : undefined} />
             </ActionIcon>
           </Tooltip>
         </Group>

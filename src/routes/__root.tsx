@@ -11,15 +11,15 @@ import { platform } from "@tauri-apps/plugin-os";
 import { exit, relaunch } from "@tauri-apps/plugin-process";
 import { openPath, openUrl } from "@tauri-apps/plugin-opener";
 import { check } from "@tauri-apps/plugin-updater";
-import { useAtom, useAtomValue } from "jotai";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useAtom, useAtomValue, useStore } from "jotai";
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
 import { useTranslation } from "react-i18next";
 import useSWRImmutable from "swr/immutable";
 import { match } from "ts-pattern";
 import type { Dirs } from "@/App";
 import AboutModal from "@/components/About";
-import { BottomBar, LandscapeNavDrawer, SideBar } from "@/components/Sidebar";
+import { SideBar } from "@/components/Sidebar";
 import { useMobileLayout } from "@/hooks/useMobileLayout";
 import TopBar from "@/components/TopBar";
 import {
@@ -31,8 +31,9 @@ import {
   tabsAtom,
 } from "@/state/atoms";
 import { keyMapAtom } from "@/state/keybinds";
+import { cleanupTabResources, tryConsumeAndroidBack } from "@/utils/androidBack";
 import { openFile } from "@/utils/files";
-import { createTab } from "@/utils/tabs";
+import { createTab, genID } from "@/utils/tabs";
 
 type MenuGroup = {
   label: string;
@@ -372,7 +373,16 @@ function RootLayout() {
     ],
   );
 
-  const { data: menu } = useSWRImmutable(["menu", menuActions], () => createMenu(menuActions));
+  const layoutMode = useMobileLayout();
+  const isMobile = layoutMode !== "desktop";
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const isBoardRoute = pathname === "/";
+  const immersiveLandscape = useAtomValue(immersiveLandscapeAtom);
+
+  const { data: menu } = useSWRImmutable(
+    isMobile ? null : ["menu", menuActions],
+    () => createMenu(menuActions),
+  );
 
   useEffect(() => {
     if (!menu) return;
@@ -412,44 +422,94 @@ function RootLayout() {
     };
   }, [navigate, setTabs, setActiveTab]);
 
-  const layoutMode = useMobileLayout();
-  const isMobile = layoutMode !== "desktop";
-  const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const isBoardRoute = pathname === "/";
-  const immersiveLandscape = useAtomValue(immersiveLandscapeAtom);
-  const showBottomFooter = showSidebar && layoutMode === "portrait";
-  const showLandscapeRail = showSidebar && layoutMode === "landscape" && !isBoardRoute;
-  const showLandscapeMenu = showSidebar && layoutMode === "landscape" && isBoardRoute;
+  const atomStore = useStore();
+  useEffect(() => {
+    const win = window as unknown as { __handleAndroidBack?: () => boolean };
+    win.__handleAndroidBack = () => {
+      if (tryConsumeAndroidBack()) {
+        return true;
+      }
+
+      if (window.location.pathname.startsWith("/databases/")) {
+        navigate({ to: "/databases" });
+        return true;
+      }
+
+      if (window.location.pathname !== "/") {
+        navigate({ to: "/" });
+        return true;
+      }
+
+      const currentTabs = atomStore.get(tabsAtom);
+      const currentActiveId = atomStore.get(activeTabAtom);
+      const currentTab = currentTabs.find((item) => item.value === currentActiveId);
+
+      if (currentTabs.length <= 1 && (!currentTab || currentTab.type === "new")) {
+        return false;
+      }
+
+      if (currentTabs.length === 1 && currentTab) {
+        const oldId = currentTab.value;
+        const newId = genID();
+        const nextTab = {
+          name: t("Tab.NewTab"),
+          value: newId,
+          type: "new" as const,
+          gameOrigin: { kind: "none" as const },
+        };
+        startTransition(() => {
+          setTabs([nextTab]);
+          setActiveTab(newId);
+        });
+        void cleanupTabResources(oldId);
+        return true;
+      }
+
+      if (currentTabs.length > 1 && currentTab) {
+        if (currentTab.type === "new") {
+          return false;
+        }
+        const idx = currentTabs.findIndex((item) => item.value === currentTab.value);
+        const remaining = currentTabs.filter((item) => item.value !== currentTab.value);
+        const nextActive = remaining[Math.max(0, idx - 1)]?.value ?? remaining[0]?.value ?? null;
+        startTransition(() => {
+          setTabs(remaining);
+          setActiveTab(nextActive);
+        });
+        void cleanupTabResources(currentTab.value);
+        return true;
+      }
+
+      return false;
+    };
+    return () => {
+      delete win.__handleAndroidBack;
+    };
+  }, [atomStore, navigate, setActiveTab, setTabs, t]);
 
   useEffect(() => {
+    const shouldBeImmersive =
+      immersiveLandscape && layoutMode === "landscape" && isBoardRoute;
+    document.documentElement.dataset.immersive = shouldBeImmersive ? "true" : "false";
     const bridge = (
       window as unknown as {
         AndroidBridge?: { setImmersive?: (enabled: boolean) => void };
       }
     ).AndroidBridge;
     if (!bridge?.setImmersive) return;
-    const shouldBeImmersive =
-      immersiveLandscape && layoutMode === "landscape" && isBoardRoute;
     bridge.setImmersive(shouldBeImmersive);
   }, [immersiveLandscape, layoutMode, isBoardRoute]);
 
   return (
     <AppShell
       navbar={{
-        width: showLandscapeRail ? "3.5rem" : "3rem",
+        width: "3rem",
         breakpoint: 0,
         collapsed: {
-          desktop: !showSidebar || (isMobile && !showLandscapeRail),
-          mobile: !showSidebar || (isMobile && !showLandscapeRail),
+          desktop: !showSidebar || isMobile,
+          mobile: !showSidebar || isMobile,
         },
       }}
-      footer={
-        showBottomFooter
-          ? {
-              height: "calc(3.4rem + env(safe-area-inset-bottom, 0px))",
-            }
-          : undefined
-      }
       header={
         isNative ||
         isMobile ||
@@ -465,13 +525,13 @@ function RootLayout() {
           minHeight: 0,
           overflow: isMobile ? "hidden" : undefined,
           userSelect: "none",
-          paddingTop: isMobile ? "env(safe-area-inset-top, 0px)" : undefined,
+          paddingTop: isMobile ? "var(--safe-top)" : undefined,
           paddingLeft:
-            layoutMode === "landscape" && !showLandscapeRail
+            layoutMode === "landscape"
               ? "env(safe-area-inset-left, 0px)"
               : undefined,
           paddingRight: layoutMode === "landscape" ? "env(safe-area-inset-right, 0px)" : undefined,
-          paddingBottom: layoutMode === "landscape" ? "env(safe-area-inset-bottom, 0px)" : undefined,
+          paddingBottom: isMobile ? "var(--safe-bottom)" : undefined,
         },
       }}
     >
@@ -484,17 +544,11 @@ function RootLayout() {
             <TopBar menuActions={menuActions} />
           </AppShell.Header>
         )}
-      {showSidebar && (!isMobile || showLandscapeRail) && (
+      {showSidebar && !isMobile && (
         <AppShell.Navbar>
           <SideBar />
         </AppShell.Navbar>
       )}
-      {showBottomFooter && (
-        <AppShell.Footer>
-          <BottomBar />
-        </AppShell.Footer>
-      )}
-      {showLandscapeMenu && <LandscapeNavDrawer />}
       <AppShell.Main>
         <Outlet />
       </AppShell.Main>

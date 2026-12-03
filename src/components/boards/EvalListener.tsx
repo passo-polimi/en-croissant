@@ -254,6 +254,14 @@ function EngineListener({
       engine,
     ],
   );
+  useEffect(() => {
+    return () => {
+      if (engine.type === "local" && activeTab) {
+        void stopEngine(engine, activeTab);
+      }
+    };
+  }, [engine, activeTab]);
+
   return null;
 }
 

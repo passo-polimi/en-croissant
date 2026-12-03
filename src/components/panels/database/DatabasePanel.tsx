@@ -17,6 +17,7 @@ import useSWR from "swr/immutable";
 import { match } from "ts-pattern";
 import { useStore } from "zustand";
 import { TreeStateContext } from "@/components/common/TreeStateContext";
+import { useMobileLayout } from "@/hooks/useMobileLayout";
 import {
   currentDbTabAtom,
   currentDbTypeAtom,
@@ -192,13 +193,16 @@ function DatabasePanel() {
     },
   );
 
+  const isMobile = useMobileLayout() !== "desktop";
   const grandTotal = openingData?.openings?.reduce((acc, curr) => acc + curr.total, 0);
 
   const header = (
     <>
-      <Group justify="space-between" w="100%" wrap="nowrap">
-        <Group>
+      <Group justify="space-between" w="100%" wrap="wrap" gap="xs">
+        <Group wrap="wrap" gap="xs" style={{ flex: 1, minWidth: 0 }}>
           <SegmentedControl
+            size={isMobile ? "xs" : "sm"}
+            fullWidth={isMobile}
             data={[
               { label: t("Board.Database.Local"), value: "local" },
               { label: t("Board.Database.LichessAll"), value: "lch_all" },
@@ -218,14 +222,14 @@ function DatabasePanel() {
               placeholder={t("Board.Database.SelectReference")}
               size="sm"
               flex={1}
-              maw={200}
+              maw={isMobile ? "100%" : 200}
               allowDeselect={false}
             />
           )}
         </Group>
 
         {tabType !== "options" && (
-          <Text style={{ whiteSpace: "nowrap" }}>
+          <Text size={isMobile ? "xs" : "sm"} style={{ whiteSpace: "nowrap" }}>
             {t("Board.Database.Matches", {
               matches: formatNumber(
                 db === "local" && tabType === "games"
@@ -244,15 +248,18 @@ function DatabasePanel() {
     <Stack h="100%" gap={0}>
       <Tabs
         defaultValue="stats"
-        orientation="vertical"
-        placement="right"
+        orientation={isMobile ? "horizontal" : "vertical"}
+        placement={isMobile ? undefined : "right"}
         value={tabType}
         onChange={(v) => setTabType(v!)}
         display="flex"
         flex={1}
-        style={{ overflow: "hidden" }}
+        style={{
+          overflow: "hidden",
+          flexDirection: isMobile ? "column" : undefined,
+        }}
       >
-        <Tabs.List>
+        <Tabs.List grow={isMobile}>
           <Tabs.Tab value="stats">{t("Board.Database.Stats")}</Tabs.Tab>
           <Tabs.Tab value="games">{t("Board.Database.Games")}</Tabs.Tab>
           <Tabs.Tab value="options">{t("Board.Database.Options")}</Tabs.Tab>

@@ -2,6 +2,8 @@ import { Button, Group, Modal, Stack, Text } from "@mantine/core";
 import { useLoaderData } from "@tanstack/react-router";
 import { useSetAtom } from "jotai";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { useMobileLayout } from "@/hooks/useMobileLayout";
 import { tabsAtom } from "@/state/atoms";
 import type { TreeStore } from "@/state/store/tree";
 import { saveToFile, type Tab } from "@/utils/tabs";
@@ -19,6 +21,8 @@ function ConfirmChangesModal({
   tab: Tab;
   getStore: () => TreeStore | undefined;
 }) {
+  const { t } = useTranslation();
+  const isMobile = useMobileLayout() !== "desktop";
   const setTabs = useSetAtom(tabsAtom);
   const { documentDir } = useLoaderData({ from: "/" });
   const [saving, setSaving] = useState(false);
@@ -67,26 +71,33 @@ function ConfirmChangesModal({
       onClose={dismiss}
       closeOnEscape={!saving}
       closeOnClickOutside={!saving}
+      centered
     >
       <Stack>
         <div>
           <Text fz="lg" fw="bold" mb={10}>
-            Unsaved Changes
+            {t("Tab.UnsavedChanges.Title", { defaultValue: "Unsaved Changes" })}
           </Text>
-          <Text>You have unsaved changes. Do you want to save them before closing?</Text>
+          <Text>
+            {t("Tab.UnsavedChanges.Desc", {
+              defaultValue: "You have unsaved changes. Do you want to save them before closing?",
+            })}
+          </Text>
         </div>
 
         {saveFailed && (
           <Text role="alert" c="red">
-            Could not save changes. Please try again.
+            {t("Tab.UnsavedChanges.SaveFailed", {
+              defaultValue: "Could not save changes. Please try again.",
+            })}
           </Text>
         )}
-        <Group justify="right">
+        <Group justify="flex-end" grow={isMobile}>
           <Button variant="default" disabled={saving} onClick={confirm}>
-            Close Without Saving
+            {t("Tab.UnsavedChanges.Discard", { defaultValue: "Close Without Saving" })}
           </Button>
           <Button loading={saving} onClick={saveAndConfirm}>
-            Save and Close
+            {t("Tab.UnsavedChanges.SaveAndClose", { defaultValue: "Save and Close" })}
           </Button>
         </Group>
       </Stack>

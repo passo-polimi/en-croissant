@@ -22,6 +22,7 @@ import {
 } from "@tabler/icons-react";
 import { useAtom, useAtomValue } from "jotai";
 import React, { useMemo, useState } from "react";
+import { useMobileLayout } from "@/hooks/useMobileLayout";
 import {
   defaultCommentaryEngine,
 } from "@/coach/commentary/engine";
@@ -56,10 +57,11 @@ export default function CoachBubble({
   gameStatus = "playing",
   winner,
 }: CoachBubbleProps) {
+  const isMobile = useMobileLayout() !== "desktop";
   const uiThemeMode = useAtomValue(uiThemeModeAtom);
   const [selectedPersonaId, setSelectedPersonaId] = useAtom(selectedBotPersonaAtom);
   const userPacks = useAtomValue(coachUserPacksAtom);
-  const [minimized, setMinimized] = useState(false);
+  const [minimized, setMinimized] = useState(isMobile);
 
   const coachPacks = useMemo(() => mergeCoachPersonas(userPacks), [userPacks]);
 
@@ -181,8 +183,8 @@ export default function CoachBubble({
 
   return (
     <Paper
-      p="sm"
-      mb="xs"
+      p={isMobile && minimized ? "xs" : "sm"}
+      mb={isMobile ? 4 : "xs"}
       style={{
         backgroundColor: "var(--chess-bg-surface, #302E2B)",
         border: "1px solid var(--chess-border, #403D37)",

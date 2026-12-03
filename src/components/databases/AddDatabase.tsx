@@ -16,6 +16,7 @@ import {
   TextInput,
 } from "@mantine/core";
 import { useForm } from "@mantine/form";
+import { notifications } from "@mantine/notifications";
 import { IconAlertCircle } from "@tabler/icons-react";
 import { basename, resolve } from "@tauri-apps/api/path";
 import { open } from "@tauri-apps/plugin-dialog";
@@ -33,6 +34,7 @@ import {
 } from "@/utils/db";
 import { capitalize, formatBytes, formatNumber } from "@/utils/format";
 import { unwrap } from "@/utils/unwrap";
+import { useMobileLayout } from "@/hooks/useMobileLayout";
 import FileInput from "../common/FileInput";
 import ProgressButton from "../common/ProgressButton";
 
@@ -59,6 +61,7 @@ function AddDatabase({
   setDatabases: KeyedMutator<DatabaseInfo[]>;
 }) {
   const { t } = useTranslation();
+  const isMobile = useMobileLayout() !== "desktop";
   const [databaseDir] = useAtom(storedDatabasesDirAtom);
   const setConversionState = useSetAtom(databaseConversionStateAtom);
 
@@ -118,10 +121,11 @@ function AddDatabase({
       opened={opened}
       onClose={() => setOpened(false)}
       title={t("Databases.Add.Title")}
-      size="80%"
+      fullScreen={isMobile}
+      size={isMobile ? undefined : "80%"}
     >
       <Tabs defaultValue="web">
-        <Tabs.List>
+        <Tabs.List grow={isMobile}>
           <Tabs.Tab value="web">{t("Databases.Add.Web")}</Tabs.Tab>
           <Tabs.Tab value="local">{t("Common.Local")}</Tabs.Tab>
         </Tabs.List>
@@ -131,7 +135,7 @@ function AddDatabase({
               <Loader />
             </Center>
           )}
-          <ScrollArea.Autosize h={500} offsetScrollbars>
+          <ScrollArea.Autosize mah={isMobile ? "calc(100dvh - 140px)" : 500} offsetScrollbars>
             <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="sm">
               {defaultDatabases?.map((db, i) => (
                 <DatabaseCard
@@ -224,15 +228,23 @@ function DatabaseCard({
   initInstalled: boolean;
 }) {
   const { t } = useTranslation();
+  const isMobile = useMobileLayout() !== "desktop";
   const [databaseDir] = useAtom(storedDatabasesDirAtom);
 
   const [inProgress, setInProgress] = useState<boolean>(false);
 
   async function downloadDatabase(id: number, url: string, name: string) {
     setInProgress(true);
-    const path = await resolve(databaseDir, `${name}.duckdb`);
-    await commands.downloadFile(`db_${id}`, url, path, null, null, null);
-    await setDatabases(await getDatabases());
+    try {
+      const path = await resolve(databaseDir, `${name}.duckdb`);
+      unwrap(await commands.downloadFile(`db_${id}`, url, path, null, null, null));
+      await setDatabases(await getDatabases());
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      notifications.show({ title: t("Common.Error"), message, color: "red" });
+    } finally {
+      setInProgress(false);
+    }
   }
 
   return (

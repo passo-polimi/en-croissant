@@ -331,7 +331,11 @@ export function GameFilters({
         </>
       ) : (
         <>
-          <Group gap={6} wrap="nowrap">
+          <Group
+            gap={6}
+            wrap="nowrap"
+            style={{ overflowX: "auto", scrollbarWidth: "none", paddingBottom: 2 }}
+          >
             <FilterDropdown
               label={t("Databases.Card.Players")}
               active={playersActive}

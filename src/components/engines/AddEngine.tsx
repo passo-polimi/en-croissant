@@ -31,6 +31,7 @@ import {
 import { usePlatform } from "@/utils/files";
 import { formatBytes } from "@/utils/format";
 import { unwrap } from "@/utils/unwrap";
+import { useMobileLayout } from "@/hooks/useMobileLayout";
 import ProgressButton from "../common/ProgressButton";
 import EngineForm from "./EngineForm";
 import HumanBotEnginesTab from "./HumanBotEnginesTab";
@@ -73,44 +74,58 @@ function AddEngine({
     },
   });
 
+  const isMobile = useMobileLayout() !== "desktop";
+  const isAndroid = os === "android";
+
   return (
     <Modal
       opened={opened}
       onClose={() => setOpened(false)}
       title={t("Engines.Add.Title")}
-      size="80%"
+      fullScreen={isMobile}
+      size={isMobile ? undefined : "80%"}
     >
-      <Tabs defaultValue="download">
-        <Tabs.List>
-          <Tabs.Tab value="download">{t("Common.Download")}</Tabs.Tab>
+      <Tabs defaultValue={isAndroid ? "cloud" : "download"}>
+        <Tabs.List
+          style={
+            isMobile
+              ? { flexWrap: "nowrap", overflowX: "auto", scrollbarWidth: "none" }
+              : undefined
+          }
+        >
+          {!isAndroid && <Tabs.Tab value="download">{t("Common.Download")}</Tabs.Tab>}
           <Tabs.Tab value="cloud">{t("Engines.Add.Cloud")}</Tabs.Tab>
-          <Tabs.Tab value="local">{t("Common.Local")}</Tabs.Tab>
-          <Tabs.Tab value="human-bots">{t("Engines.Add.HumanBots", "Motori Umani & Bot")}</Tabs.Tab>
-        </Tabs.List>
-        <Tabs.Panel value="download" pt="xs">
-          {isLoading && (
-            <Center>
-              <Loader />
-            </Center>
+          {!isAndroid && <Tabs.Tab value="local">{t("Common.Local")}</Tabs.Tab>}
+          {!isAndroid && (
+            <Tabs.Tab value="human-bots">{t("Engines.Add.HumanBots", "Human & Bot Engines")}</Tabs.Tab>
           )}
-          <ScrollArea.Autosize mah={720} offsetScrollbars>
-            <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="sm">
-              {defaultEngines?.map((engine, i) => (
-                <EngineCard
-                  engine={engine}
-                  engineId={i}
-                  key={i}
-                  initInstalled={engines.some((e) => e.name === engine.name)}
-                />
-              ))}
-              {error && (
-                <Alert icon={<IconAlertCircle size="1rem" />} title={t("Common.Error")} color="red">
-                  {t("Engines.Add.ErrorFetch")}
-                </Alert>
-              )}
-            </SimpleGrid>
-          </ScrollArea.Autosize>
-        </Tabs.Panel>
+        </Tabs.List>
+        {!isAndroid && (
+          <Tabs.Panel value="download" pt="xs">
+            {isLoading && (
+              <Center>
+                <Loader />
+              </Center>
+            )}
+            <ScrollArea.Autosize mah={isMobile ? "calc(100dvh - 140px)" : 720} offsetScrollbars>
+              <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="sm">
+                {defaultEngines?.map((engine, i) => (
+                  <EngineCard
+                    engine={engine}
+                    engineId={i}
+                    key={i}
+                    initInstalled={engines.some((e) => e.name === engine.name)}
+                  />
+                ))}
+                {error && (
+                  <Alert icon={<IconAlertCircle size="1rem" />} title={t("Common.Error")} color="red">
+                    {t("Engines.Add.ErrorFetch")}
+                  </Alert>
+                )}
+              </SimpleGrid>
+            </ScrollArea.Autosize>
+          </Tabs.Panel>
+        )}
         <Tabs.Panel value="cloud" pt="xs">
           <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="sm">
             <CloudCard
@@ -131,26 +146,30 @@ function AddEngine({
             />
           </SimpleGrid>
         </Tabs.Panel>
-        <Tabs.Panel value="local" pt="xs">
-          <EngineForm
-            submitLabel={t("Common.Add")}
-            form={form}
-            onSubmit={(values: LocalEngine) => {
-              setEngines(async (prev) => [
-                ...(await prev),
-                {
-                  ...values,
-                  id: crypto.randomUUID(),
-                },
-              ]);
-              form.setFieldValue("id", crypto.randomUUID());
-              setOpened(false);
-            }}
-          />
-        </Tabs.Panel>
-        <Tabs.Panel value="human-bots" pt="xs">
-          <HumanBotEnginesTab />
-        </Tabs.Panel>
+        {!isAndroid && (
+          <Tabs.Panel value="local" pt="xs">
+            <EngineForm
+              submitLabel={t("Common.Add")}
+              form={form}
+              onSubmit={(values: LocalEngine) => {
+                setEngines(async (prev) => [
+                  ...(await prev),
+                  {
+                    ...values,
+                    id: crypto.randomUUID(),
+                  },
+                ]);
+                form.setFieldValue("id", crypto.randomUUID());
+                setOpened(false);
+              }}
+            />
+          </Tabs.Panel>
+        )}
+        {!isAndroid && (
+          <Tabs.Panel value="human-bots" pt="xs">
+            <HumanBotEnginesTab />
+          </Tabs.Panel>
+        )}
       </Tabs>
     </Modal>
   );

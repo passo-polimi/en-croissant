@@ -8,15 +8,17 @@ import {
 } from "@mantine/core";
 import { IconDeviceDesktop, IconMoon, IconSun } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
+import { useMobileLayout } from "@/hooks/useMobileLayout";
 
 export default function ThemeButton() {
   const { t } = useTranslation();
-
+  const isMobile = useMobileLayout() !== "desktop";
   const { colorScheme, setColorScheme } = useMantineColorScheme();
 
   return (
-    <Group justify="center">
+    <Group justify="center" w={isMobile ? "100%" : undefined}>
       <SegmentedControl
+        fullWidth={isMobile}
         value={colorScheme}
         onChange={(value) => setColorScheme(value as MantineColorScheme)}
         data={[
@@ -25,7 +27,7 @@ export default function ThemeButton() {
             label: (
               <Center>
                 <IconDeviceDesktop size="1rem" stroke={1.5} />
-                <Box ml={10}>{t("Settings.Appearance.Theme.Auto")}</Box>
+                <Box ml={isMobile ? 6 : 10}>{t("Settings.Appearance.Theme.Auto")}</Box>
               </Center>
             ),
           },
@@ -34,7 +36,7 @@ export default function ThemeButton() {
             label: (
               <Center>
                 <IconSun size="1rem" stroke={1.5} />
-                <Box ml={10}>{t("Settings.Appearance.Theme.Light")}</Box>
+                <Box ml={isMobile ? 6 : 10}>{t("Settings.Appearance.Theme.Light")}</Box>
               </Center>
             ),
           },
@@ -43,7 +45,7 @@ export default function ThemeButton() {
             label: (
               <Center>
                 <IconMoon size="1rem" stroke={1.5} />
-                <Box ml={10}>{t("Settings.Appearance.Theme.Dark")}</Box>
+                <Box ml={isMobile ? 6 : 10}>{t("Settings.Appearance.Theme.Dark")}</Box>
               </Center>
             ),
           },

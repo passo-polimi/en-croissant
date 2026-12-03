@@ -58,7 +58,7 @@ pub fn get_opening_from_name(name: &str) -> Result<String, Error> {
     OPENINGS
         .iter()
         .find(|o| o.name == name)
-        .map(|o| o.pgn.clone().expect("opening without pgn"))
+        .and_then(|o| o.pgn.clone())
         .ok_or_else(|| Error::NoOpeningFound)
 }
 

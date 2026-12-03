@@ -198,7 +198,13 @@ export async function exportCoachTemplateViaDialog(): Promise<boolean> {
       isCustom: true,
     };
 
-    await writeTextFile(filePath, JSON.stringify(template, null, 2));
+    if (filePath.startsWith("content://")) {
+      const { commands } = await import("@/bindings");
+      const { unwrap } = await import("@/utils/unwrap");
+      unwrap(await commands.writeTextToPath(filePath, JSON.stringify(template, null, 2), false));
+    } else {
+      await writeTextFile(filePath, JSON.stringify(template, null, 2));
+    }
     return true;
   } catch {
     return false;

@@ -156,6 +156,7 @@ function GameNotation({ topBar, controls }: { topBar?: boolean; controls?: React
 }
 
 function HorizontalNotationStrip() {
+  const { t } = useTranslation();
   const store = useContext(TreeStateContext)!;
   const root = useStore(store, (s) => s.root);
   const currentPath = useStore(store, (s) => s.position);
@@ -183,7 +184,7 @@ function HorizontalNotationStrip() {
     <Group gap={6} wrap="nowrap" align="center" style={{ minHeight: 40 }}>
       {moves.length === 0 ? (
         <Text size="sm" c="dimmed">
-          Nessuna mossa
+          {t("Board.NoMoves", { defaultValue: "No moves" })}
         </Text>
       ) : (
         moves.map((m, i) => (
@@ -221,35 +222,46 @@ function NotationHeader() {
   const [showComments, setShowComments] = useAtom(currentShowCommentsAtom);
   const [showVariations, setShowVariations] = useAtom(currentShowVariationsAtom);
   const [tableView, setTableView] = useAtom(tableViewAtom);
+  const isMobile = useMobileLayout() !== "desktop";
+  const actionIcons = (
+    <Group gap="sm">
+      <Tooltip label={invisible ? t("Notation.ShowMoves") : t("Notation.HideMoves")}>
+        <ActionIcon onClick={() => setInvisible((v) => !v)}>
+          {invisible ? <IconEyeOff size="1rem" /> : <IconEye size="1rem" />}
+        </ActionIcon>
+      </Tooltip>
+      <Tooltip label={tableView ? t("Notation.NormalView") : t("Notation.TableView")}>
+        <ActionIcon onClick={() => setTableView((v) => !v)}>
+          {tableView ? <IconList size="1rem" /> : <IconLayoutList size="1rem" />}
+        </ActionIcon>
+      </Tooltip>
+      <Tooltip label={showComments ? t("Notation.HideComments") : t("Notation.ShowComments")}>
+        <ActionIcon onClick={() => setShowComments((v) => !v)}>
+          {showComments ? <IconArticle size="1rem" /> : <IconArticleOff size="1rem" />}
+        </ActionIcon>
+      </Tooltip>
+      <Tooltip
+        label={showVariations ? t("Notation.HideVariations") : t("Notation.ShowVariations")}
+      >
+        <ActionIcon onClick={() => setShowVariations((v) => !v)}>
+          {showVariations ? <IconArrowsSplit size="1rem" /> : <IconArrowRight size="1rem" />}
+        </ActionIcon>
+      </Tooltip>
+    </Group>
+  );
   return (
     <Stack gap="xs" pt="xs">
-      <Group justify="space-between" px="sm">
-        <OpeningName />
-        <Group gap="sm">
-          <Tooltip label={invisible ? t("Notation.ShowMoves") : t("Notation.HideMoves")}>
-            <ActionIcon onClick={() => setInvisible((v) => !v)}>
-              {invisible ? <IconEyeOff size="1rem" /> : <IconEye size="1rem" />}
-            </ActionIcon>
-          </Tooltip>
-          <Tooltip label={tableView ? t("Notation.NormalView") : t("Notation.TableView")}>
-            <ActionIcon onClick={() => setTableView((v) => !v)}>
-              {tableView ? <IconList size="1rem" /> : <IconLayoutList size="1rem" />}
-            </ActionIcon>
-          </Tooltip>
-          <Tooltip label={showComments ? t("Notation.HideComments") : t("Notation.ShowComments")}>
-            <ActionIcon onClick={() => setShowComments((v) => !v)}>
-              {showComments ? <IconArticle size="1rem" /> : <IconArticleOff size="1rem" />}
-            </ActionIcon>
-          </Tooltip>
-          <Tooltip
-            label={showVariations ? t("Notation.HideVariations") : t("Notation.ShowVariations")}
-          >
-            <ActionIcon onClick={() => setShowVariations((v) => !v)}>
-              {showVariations ? <IconArrowsSplit size="1rem" /> : <IconArrowRight size="1rem" />}
-            </ActionIcon>
-          </Tooltip>
+      {isMobile ? (
+        <Stack gap={6} px="sm">
+          <OpeningName />
+          {actionIcons}
+        </Stack>
+      ) : (
+        <Group justify="space-between" px="sm">
+          <OpeningName />
+          {actionIcons}
         </Group>
-      </Group>
+      )}
       <Divider />
     </Stack>
   );

@@ -37,7 +37,13 @@ import { getDatabases } from "@/utils/db";
 import { useNavigate } from "@tanstack/react-router";
 import { useActiveDatabaseViewStore } from "@/state/store/database";
 
-function InfoPanel({ addGame }: { addGame?: () => void }) {
+function InfoPanel({
+  addGame,
+  boardControls,
+}: {
+  addGame?: () => void;
+  boardControls?: React.ReactNode;
+}) {
   const store = use(TreeStateContext)!;
   const stats = useStore(store, getStats);
   const headers = useStore(store, (s) => s.headers);
@@ -56,6 +62,12 @@ function InfoPanel({ addGame }: { addGame?: () => void }) {
       )}
       <GameSelectorAccordion games={games} setGames={setGames} addGame={addGame} />
       <ScrollArea pb="sm">
+        {boardControls && (
+          <Box px="sm" pt="xs">
+            {boardControls}
+            <Divider mt="xs" />
+          </Box>
+        )}
         <FileInfo setGames={setGames} />
         <Stack px="sm" gap="xs">
           <GameInfo

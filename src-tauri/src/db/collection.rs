@@ -108,13 +108,24 @@ pub async fn export_collection(
     file: PathBuf,
     ids: Vec<i32>,
     destination: PathBuf,
+    app: tauri::AppHandle,
     state: tauri::State<'_, AppState>,
 ) -> Result<(), Error> {
-    if destination == file || destination.canonicalize().ok() == file.canonicalize().ok() {
+    let is_content = crate::fs::is_content_uri(&destination);
+    if !is_content
+        && (destination == file || destination.canonicalize().ok() == file.canonicalize().ok())
+    {
         return Err(std::io::Error::other("Choose a different output file.").into());
     }
     let pool = get_duckdb_pool(&state, &file)?;
     let db = pool.get()?;
+    if is_content {
+        let output_file = crate::fs::open_writable_file(&app, &destination, true)?;
+        let mut writer = BufWriter::new(output_file);
+        write_pgn(&db, &ids, &mut writer)?;
+        writer.flush()?;
+        return Ok(());
+    }
     if !destination
         .extension()
         .and_then(|ext| ext.to_str())

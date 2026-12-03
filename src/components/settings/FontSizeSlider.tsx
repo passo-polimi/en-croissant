@@ -17,7 +17,9 @@ export default function FontSizeSlider() {
       max={200}
       step={10}
       value={tempFontSize}
-      w="15rem"
+      w="100%"
+      maw="15rem"
+      miw="12rem"
       onChange={(value) => {
         setTempFontSize(value as number);
       }}

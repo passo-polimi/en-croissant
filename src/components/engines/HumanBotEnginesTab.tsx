@@ -23,6 +23,7 @@ import {
 import { join } from "@tauri-apps/api/path";
 import { exists, mkdir } from "@tauri-apps/plugin-fs";
 import { openPath, openUrl } from "@tauri-apps/plugin-opener";
+import { platform } from "@tauri-apps/plugin-os";
 import { useAtom, useAtomValue } from "jotai";
 import React, { useMemo, useState } from "react";
 import { commands } from "@/bindings";
@@ -63,6 +64,13 @@ export default function HumanBotEnginesTab() {
     type: "success" | "error";
     text: string;
   } | null>(null);
+  let isMobileOs = false;
+  try {
+    const p = platform();
+    isMobileOs = p === "android" || p === "ios";
+  } catch {
+    isMobileOs = false;
+  }
 
   const installedMaiaNames = useMemo(
     () =>
@@ -174,19 +182,21 @@ export default function HumanBotEnginesTab() {
         In questa sezione puoi integrare motori con stile di gioco umano (come <b>Maia Chess</b> e <b>Rodent IV</b>) e collegarli ai personaggi e al Coach virtuale per un'esperienza di allenamento offline realistica.
       </Alert>
 
-      <Group justify="space-between">
-        <Text size="sm" c="dimmed">
-          I motori scaricati possono essere inseriti nella cartella locale dei motori di En Croissant:
-        </Text>
-        <Button
-          leftSection={<IconFolder size={16} />}
-          variant="default"
-          size="xs"
-          onClick={handleOpenFolder}
-        >
-          Apri Cartella Motori Locale
-        </Button>
-      </Group>
+      {!isMobileOs && (
+        <Group justify="space-between">
+          <Text size="sm" c="dimmed">
+            I motori scaricati possono essere inseriti nella cartella locale dei motori di En Croissant:
+          </Text>
+          <Button
+            leftSection={<IconFolder size={16} />}
+            variant="default"
+            size="xs"
+            onClick={handleOpenFolder}
+          >
+            Apri Cartella Motori Locale
+          </Button>
+        </Group>
+      )}
 
       <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
         {/* Card Maia Chess */}

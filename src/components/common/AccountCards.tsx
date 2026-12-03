@@ -12,6 +12,7 @@ import { IconCheck, IconEdit, IconX } from "@tabler/icons-react";
 import { useAtom, useAtomValue } from "jotai";
 import { useEffect, useRef, useState } from "react";
 import type { DatabaseInfo } from "@/bindings";
+import { useMobileLayout } from "@/hooks/useMobileLayout";
 import { sessionsAtom } from "@/state/atoms";
 import { getChessComAccount, getStats } from "@/utils/chess.com/api";
 import { getLichessAccount } from "@/utils/lichess/api";
@@ -73,6 +74,7 @@ function PlayerSession({
   setDatabases: React.Dispatch<React.SetStateAction<DatabaseInfo[]>>;
 }) {
   const [, setSessions] = useAtom(sessionsAtom);
+  const isMobile = useMobileLayout() !== "desktop";
   const [edit, setEdit] = useState(false);
   const [text, setText] = useState(name);
   useEffect(() => {
@@ -103,10 +105,10 @@ function PlayerSession({
             {name}
           </Text>
         )}
-        <Group>
+        <Group gap={isMobile ? "xs" : undefined}>
           {edit ? (
             <ActionIcon
-              size="sm"
+              size={isMobile ? "lg" : "sm"}
               variant="subtle"
               color="green"
               onClick={() => {
@@ -128,7 +130,7 @@ function PlayerSession({
             </ActionIcon>
           ) : (
             <ActionIcon
-              size="sm"
+              size={isMobile ? "lg" : "sm"}
               variant="subtle"
               color="gray"
               onClick={() => {
@@ -139,7 +141,7 @@ function PlayerSession({
             </ActionIcon>
           )}
           <ActionIcon
-            size="sm"
+            size={isMobile ? "lg" : "sm"}
             variant="subtle"
             color="red"
             onClick={() =>
@@ -158,17 +160,31 @@ function PlayerSession({
         </Group>
       </Group>
       <Divider />
-      <Group>
-        {sessions.map((session, i) => (
-          <LichessOrChessCom
-            key={i}
-            session={session}
-            databases={databases}
-            setDatabases={setDatabases}
-            setSessions={setSessions}
-          />
-        ))}
-      </Group>
+      {isMobile ? (
+        <SimpleGrid cols={1} spacing="sm">
+          {sessions.map((session, i) => (
+            <LichessOrChessCom
+              key={i}
+              session={session}
+              databases={databases}
+              setDatabases={setDatabases}
+              setSessions={setSessions}
+            />
+          ))}
+        </SimpleGrid>
+      ) : (
+        <Group>
+          {sessions.map((session, i) => (
+            <LichessOrChessCom
+              key={i}
+              session={session}
+              databases={databases}
+              setDatabases={setDatabases}
+              setSessions={setSessions}
+            />
+          ))}
+        </Group>
+      )}
     </Stack>
   );
 }

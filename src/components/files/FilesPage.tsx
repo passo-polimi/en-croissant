@@ -1,4 +1,6 @@
 import { useMobileLayout } from "@/hooks/useMobileLayout";
+import { useAndroidBackHandler } from "@/utils/androidBack";
+import { MobilePageHeader } from "@/components/common/MobilePageHeader";
 import { IconArrowLeft } from "@tabler/icons-react";
 import {
   ActionIcon,
@@ -214,9 +216,13 @@ function FilesPage() {
     setSelected(null);
   }, [selected, mutate, toggleDeleteModal]);
 
-  const isPortrait = useMobileLayout() === "portrait";
+  const layoutMode = useMobileLayout();
+  const isMobile = layoutMode !== "desktop";
+  const isPortrait = layoutMode === "portrait";
   const showList = !isPortrait || !selected;
   const showDetail = !isPortrait || !!selected;
+
+  useAndroidBackHandler(isPortrait && !!selected, () => setSelected(null));
 
   const dragContextValue = useMemo(
     () => ({
@@ -259,19 +265,33 @@ function FilesPage() {
           metadata={selected as FileMetadata}
         />
       )}
-      <Group align="baseline" pl="lg" py="sm">
-        <Title>{t("Files.Title")}</Title>
-        <OpenFolderButton folder={documentDir} />
-      </Group>
+      {isMobile ? (
+        <MobilePageHeader
+          title={isPortrait && selected ? selected.name : t("Files.Title")}
+          onBack={isPortrait && selected ? () => setSelected(null) : undefined}
+        />
+      ) : (
+        <Group align="baseline" pl="lg" py="sm">
+          <Title>{t("Files.Title")}</Title>
+          <OpenFolderButton folder={documentDir} />
+        </Group>
+      )}
 
-      <Group grow flex={1} style={{ overflow: "hidden" }} px="md" pb="md">
+      <Group
+        grow
+        flex={1}
+        style={{ overflow: "hidden" }}
+        px={isMobile ? "xs" : "md"}
+        pt={isMobile ? "xs" : 0}
+        pb={isMobile ? "xs" : "md"}
+      >
         {showList && (
-        <Paper withBorder style={{ borderWidth: 2 }} h="100%">
+        <Paper withBorder style={{ borderWidth: isMobile ? 1 : 2 }} h="100%">
           <Stack ref={dropzoneRef} gap={0} h="100%" style={{ overflow: "hidden" }}>
-            <Group p="xs" gap="xs">
+            <Group p="xs" gap="xs" wrap="nowrap">
               <Input
                 size="sm"
-                style={{ flexGrow: 1 }}
+                style={{ flex: 1, minWidth: 0 }}
                 leftSection={<IconSearch size="1rem" />}
                 placeholder={t("Common.Search")}
                 value={search}
@@ -299,7 +319,17 @@ function FilesPage() {
               </Tooltip>
             </Group>
             <Divider />
-            <Group px="xs" py={6} gap={4} wrap="wrap">
+            <Group
+              px="xs"
+              py={6}
+              gap={6}
+              wrap={isMobile ? "nowrap" : "wrap"}
+              style={
+                isMobile
+                  ? { overflowX: "auto", scrollbarWidth: "none", flexShrink: 0 }
+                  : undefined
+              }
+            >
               {FILE_TYPES.map((type) => (
                 <Chip
                   variant="outline"
@@ -315,12 +345,31 @@ function FilesPage() {
             <Divider />
             <ScrollArea flex={1}>
               {error ? (
-                <Center h="100%">
+                <Center h="100%" p="md">
                   <Text c="red">{t("Files.LoadingFailed")}</Text>
                 </Center>
               ) : isLoading ? (
-                <Center h="100%">
+                <Center h="100%" p="md">
                   <Text c="dimmed">{t("Common.Loading")}</Text>
+                </Center>
+              ) : !files || files.length === 0 ? (
+                <Center h="100%" py="xl" px="md">
+                  <Stack align="center" gap="sm">
+                    <ThemeIcon size={56} radius="100%" variant="light" color="gray">
+                      <IconFileDescription size={28} />
+                    </ThemeIcon>
+                    <Text c="dimmed" size="sm" ta="center">
+                      {t("Files.NoSelection")}
+                    </Text>
+                    <Button
+                      size="sm"
+                      variant="light"
+                      leftSection={<IconFilePlus size={16} />}
+                      onClick={() => toggleCreateModal()}
+                    >
+                      {t("Files.CreateFile.Title")}
+                    </Button>
+                  </Stack>
                 </Center>
               ) : (
                 <DragContext.Provider value={dragContextValue}>
@@ -352,19 +401,7 @@ function FilesPage() {
               onConfirm={handleConfirmDelete}
             />
             {selected.type === "file" ? (
-              <Paper withBorder pt="md" h="100%" style={{ borderWidth: 2, overflowY: "auto" }}>
-                {isPortrait && (
-                  <Button
-                    variant="subtle"
-                    size="sm"
-                    leftSection={<IconArrowLeft size={16} />}
-                    onClick={() => setSelected(null)}
-                    mx="md"
-                    mb="xs"
-                  >
-                    {t("Files.Title")}
-                  </Button>
-                )}
+              <Paper withBorder pt="sm" h="100%" style={{ borderWidth: isMobile ? 1 : 2, overflowY: "auto" }}>
                 <FileCard
                   selected={selected}
                   games={games}
@@ -373,27 +410,29 @@ function FilesPage() {
                 />
               </Paper>
             ) : (
-              <Paper withBorder style={{ borderWidth: 2 }} p="md" h="100%">
-                <Center h="100%">
-                  <Stack align="center" gap="xs">
-                    <ThemeIcon size={80} radius="100%" variant="light" color="gray">
-                      <IconFolder size={40} />
-                    </ThemeIcon>
-                    <Text fw={600} size="lg">
-                      {selected.name}
-                    </Text>
-                    <Text c="dimmed" size="sm">
-                      {(selected as Directory).children.length === 1
-                        ? "1 item"
-                        : `${(selected as Directory).children.length} items`}
-                    </Text>
-                  </Stack>
-                </Center>
+              <Paper withBorder style={{ borderWidth: isMobile ? 1 : 2, overflowY: "auto" }} p="md" h="100%">
+                <Stack h="100%">
+                  <Center flex={1}>
+                    <Stack align="center" gap="xs">
+                      <ThemeIcon size={80} radius="100%" variant="light" color="gray">
+                        <IconFolder size={40} />
+                      </ThemeIcon>
+                      <Text fw={600} size="lg">
+                        {selected.name}
+                      </Text>
+                      <Text c="dimmed" size="sm">
+                        {(selected as Directory).children.length === 1
+                          ? "1 item"
+                          : `${(selected as Directory).children.length} items`}
+                      </Text>
+                    </Stack>
+                  </Center>
+                </Stack>
               </Paper>
             )}
           </>
         ) : (
-          <Paper withBorder style={{ borderWidth: 2 }} p="md" h="100%">
+          <Paper withBorder style={{ borderWidth: isMobile ? 1 : 2 }} p="md" h="100%">
             <Center h="100%">
               <Stack align="center" gap="sm">
                 <ThemeIcon size={80} radius="100%" variant="light" color="gray">

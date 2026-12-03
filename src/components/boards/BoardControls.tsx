@@ -1,4 +1,4 @@
-import { ActionIcon, Stack, Tooltip } from "@mantine/core";
+import { ActionIcon, Group, Stack, Tooltip } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import {
   IconArrowBack,
@@ -31,6 +31,8 @@ import {
 import { keyMapAtom } from "@/state/keybinds";
 import { getPGN } from "@/utils/chess";
 import { createTab } from "@/utils/tabs";
+import { commands } from "@/bindings";
+import { unwrap } from "@/utils/unwrap";
 
 interface BoardControlsProps {
   editingMode: boolean;
@@ -41,6 +43,7 @@ interface BoardControlsProps {
   onTakeBack?: () => void;
   disableVariations?: boolean;
   allowEditing?: boolean;
+  layout?: "vertical" | "horizontal";
 }
 
 function BoardControls({
@@ -52,6 +55,7 @@ function BoardControls({
   onTakeBack,
   disableVariations,
   allowEditing,
+  layout = "vertical",
 }: BoardControlsProps) {
   const { t } = useTranslation();
   const { documentDir } = useLoaderData({ from: "/" });
@@ -149,12 +153,16 @@ function BoardControls({
         });
         const arrayBuffer = await blob.arrayBuffer();
         if (filePath == null) return;
-        await writeFile(filePath, new Uint8Array(arrayBuffer));
+        if (filePath.startsWith("content://")) {
+          unwrap(await commands.writeBytesToPath(filePath, Array.from(new Uint8Array(arrayBuffer))));
+        } else {
+          await writeFile(filePath, new Uint8Array(arrayBuffer));
+        }
       });
   };
 
-  return (
-    <Stack gap={4} align="center">
+  const controlsContent = (
+    <>
       <Tooltip position="right" label={t("Board.Action.TakeSnapshot")}>
         <ActionIcon onClick={() => takeSnapshot()}>
           <IconCamera size="1.2rem" />
@@ -216,6 +224,20 @@ function BoardControls({
           <IconSwitchVertical size="1.2rem" />
         </ActionIcon>
       </Tooltip>
+    </>
+  );
+
+  if (layout === "horizontal") {
+    return (
+      <Group gap="xs" justify="space-between" wrap="wrap">
+        {controlsContent}
+      </Group>
+    );
+  }
+
+  return (
+    <Stack gap={4} align="center">
+      {controlsContent}
     </Stack>
   );
 }

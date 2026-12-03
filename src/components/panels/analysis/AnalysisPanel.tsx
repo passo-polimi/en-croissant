@@ -26,6 +26,7 @@ import { useTranslation } from "react-i18next";
 import { useStore } from "zustand";
 import { useShallow } from "zustand/react/shallow";
 import { TreeStateContext } from "@/components/common/TreeStateContext";
+import { useMobileLayout } from "@/hooks/useMobileLayout";
 import {
   activeTabAtom,
   allEnabledAtom,
@@ -42,11 +43,11 @@ import { getInitials } from "@/utils/format";
 import BestMoves, { arrowColors } from "./BestMoves";
 import EngineSelection from "./EngineSelection";
 import LogsPanel from "./LogsPanel";
-import ReportPanel from "./ReportPanel";
+import ReportPanel, { ReportSummaryHeader } from "./ReportPanel";
 import ScoreBubble from "./ScoreBubble";
 import TablebaseInfo from "./TablebaseInfo";
 
-function AnalysisPanel() {
+function AnalysisPanel({ mode }: { mode?: "engines" | "report" }) {
   const { t } = useTranslation();
 
   const store = useContext(TreeStateContext)!;
@@ -84,21 +85,89 @@ function AnalysisPanel() {
 
   const [pos] = positionFromFen(currentNodeFen);
   const navigate = useNavigate();
+  const isMobile = useMobileLayout() !== "desktop";
+
+  const stockfishEngine = useMemo(
+    () =>
+      optimisticEngines.find(
+        (e) =>
+          e.type === "local" &&
+          (e.path === "bundled:stockfish" || e.name.toLowerCase().includes("stockfish")),
+      ) ??
+      loadedEngines[0] ??
+      optimisticEngines[0],
+    [optimisticEngines, loadedEngines],
+  );
+
+  if (isMobile || mode === "engines") {
+    return (
+      <Stack h="100%" p="xs">
+        <ScrollArea
+          h="100%"
+          offsetScrollbars
+          onScrollPositionChange={() =>
+            document.dispatchEvent(new Event("analysis-panel-scroll"))
+          }
+        >
+          <Stack gap="sm" pb="md">
+            <ReportSummaryHeader />
+            {pos &&
+              (getPiecesCount(pos) <= 7 ||
+                (getPiecesCount(pos) === 8 && (hasCaptures(pos) || isOp1(pos)))) && (
+                <TablebaseInfo fen={currentNodeFen} turn={pos.turn} />
+              )}
+            {stockfishEngine ? (
+              <Accordion
+                variant="separated"
+                multiple
+                chevronSize={0}
+                value={[stockfishEngine.id]}
+                styles={{
+                  label: { paddingTop: 0, paddingBottom: 0 },
+                  content: { padding: "0.3rem" },
+                }}
+              >
+                <Accordion.Item value={stockfishEngine.id}>
+                  <BestMoves
+                    id={0}
+                    engine={stockfishEngine}
+                    fen={rootFen}
+                    moves={moves}
+                    halfMoves={currentNodeHalfMoves}
+                    dragHandleProps={undefined}
+                    orientation={headers.orientation || "white"}
+                    simpleMobile
+                  />
+                </Accordion.Item>
+              </Accordion>
+            ) : (
+              <Paper withBorder p="md">
+                <Text size="sm" c="dimmed" ta="center">
+                  {t("Board.Analysis.InactiveEngine")}
+                </Text>
+              </Paper>
+            )}
+          </Stack>
+        </ScrollArea>
+      </Stack>
+    );
+  }
 
   return (
-    <Stack h="100%" pl="sm">
+    <Stack h="100%" pl={isMobile ? 0 : "sm"}>
       <Tabs
         h="100%"
-        orientation="vertical"
-        placement="right"
+        orientation={isMobile ? "horizontal" : "vertical"}
+        placement={isMobile ? undefined : "right"}
         value={tab}
         onChange={(v) => setTab(v!)}
         style={{
           display: "flex",
+          flexDirection: isMobile ? "column" : undefined,
         }}
         keepMounted={false}
       >
-        <Tabs.List>
+        <Tabs.List grow={isMobile}>
           <Tabs.Tab value="engines">{t("Board.Analysis.Engines")}</Tabs.Tab>
           <Tabs.Tab value="report">{t("Board.Analysis.Report")}</Tabs.Tab>
           <Tabs.Tab value="logs" disabled={loadedEngines.length === 0}>
@@ -138,7 +207,7 @@ function AnalysisPanel() {
                       <IconChevronsRight size="1.25rem" />
                     )}
                   </ActionIcon>
-                  <Group grow flex={1} gap="xs">
+                  <Group grow={!isMobile} wrap={isMobile ? "wrap" : "nowrap"} flex={1} gap="xs">
                     {loadedEngines.map((engine, i) => (
                       <EngineSummary
                         key={engine.id}

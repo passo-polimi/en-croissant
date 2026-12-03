@@ -9,11 +9,13 @@ import { Mosaic, type MosaicNode } from "react-mosaic-component";
 import { match } from "ts-pattern";
 import { commands } from "@/bindings";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { LandscapeNavDrawer } from "@/components/Sidebar";
 import { type MobileLayoutMode, useMobileLayout } from "@/hooks/useMobileLayout";
 import { activeTabAtom, isCompactLayoutAtom, showTabBarAtom, tabsAtom } from "@/state/atoms";
 import { keyMapAtom } from "@/state/keybinds";
 import { createDebouncedSessionStorage } from "@/state/store/debouncedStorage";
 import { createTreeStore } from "@/state/store/tree";
+import { cleanupTabResources } from "@/utils/androidBack";
 import { createTab, genID, isPersistentGameOrigin, type Tab } from "@/utils/tabs";
 import type { TreeState } from "@/utils/treeReducer";
 import { unwrap } from "@/utils/unwrap";
@@ -81,8 +83,7 @@ export default function BoardsPage() {
           }
         }
         startTransition(() => setTabs((prev) => prev.filter((tab) => tab.value !== value)));
-        unwrap(await commands.killEngines(value));
-        await commands.abortGame(`${value}-game`);
+        await cleanupTabResources(value);
       }
     },
     [atomStore, pendingClose, setTabs, setActiveTab],
@@ -167,6 +168,7 @@ export default function BoardsPage() {
   const showTabBar = useAtomValue(showTabBarAtom);
   const layoutMode = useMobileLayout();
   const isMobile = layoutMode !== "desktop";
+  const showTopTabsRow = !isMobile && (showTabBar || tabs.length > 1);
 
   const handleSetActiveTab = useCallback(
     (v: string) => {
@@ -217,7 +219,7 @@ export default function BoardsPage() {
           onConfirm={() => closeTab(pendingTab.value, true)}
         />
       )}
-      {showTabBar && layoutMode !== "landscape" && !(isMobile && tabs.length <= 1) && (
+      {showTopTabsRow && (
         <div
           style={
             isMobile
@@ -228,6 +230,9 @@ export default function BoardsPage() {
                   maxHeight: 40,
                   width: "100%",
                   overflow: "hidden",
+                  paddingRight: layoutMode === "landscape" ? 6 : 0,
+                  gap: 4,
+                  flexShrink: 0,
                 }
               : undefined
           }
@@ -312,26 +317,29 @@ export default function BoardsPage() {
           </DragDropContext>
         </ScrollArea>
         {isMobile && (
-          <ActionIcon
-            variant="default"
-            radius={0}
-            h={38}
-            w={40}
-            aria-label="Nuova scheda"
-            onClick={() =>
-              createTab({
-                tab: {
-                  name: t("Tab.NewTab"),
-                  type: "new",
-                },
-                setTabs,
-                setActiveTab,
-              })
-            }
-            style={{ flexShrink: 0 }}
-          >
-            <IconPlus size={18} />
-          </ActionIcon>
+          <>
+            <ActionIcon
+              variant="default"
+              radius={0}
+              h={38}
+              w={40}
+              aria-label={t("Tab.NewTab")}
+              onClick={() =>
+                createTab({
+                  tab: {
+                    name: t("Tab.NewTab"),
+                    type: "new",
+                  },
+                  setTabs,
+                  setActiveTab,
+                })
+              }
+              style={{ flexShrink: 0 }}
+            >
+              <IconPlus size={18} />
+            </ActionIcon>
+            {layoutMode === "landscape" && <LandscapeNavDrawer inline />}
+          </>
         )}
         </div>
       )}
@@ -345,7 +353,7 @@ export default function BoardsPage() {
           px={isMobile ? 0 : "xs"}
           style={{ minHeight: 0, overflow: "hidden" }}
         >
-          <ErrorBoundary fallbackTitle="Errore nella scheda">
+          <ErrorBoundary fallbackTitle={t("Common.Error", { defaultValue: "Tab error" })}>
             <TabSwitch tab={tab} />
           </ErrorBoundary>
         </Tabs.Panel>
@@ -395,10 +403,12 @@ function MobileBoardShell({
   layoutMode,
   topLabel,
   bottomLabel,
+  hidePaneSwitch = false,
 }: {
   layoutMode: Exclude<MobileLayoutMode, "desktop">;
   topLabel: string;
   bottomLabel: string;
+  hidePaneSwitch?: boolean;
 }) {
   const [activePane, setActivePane] = useState<"topRight" | "bottomRight">("topRight");
   const isLandscape = layoutMode === "landscape";
@@ -428,7 +438,7 @@ function MobileBoardShell({
               }
             : {
                 width: "100%",
-                height: "min(calc(100vw + 52px), 58dvh)",
+                height: "min(calc(100vw + 24px), 50dvh)",
                 flexShrink: 0,
                 minHeight: 0,
               }
@@ -448,22 +458,32 @@ function MobileBoardShell({
           overflow: "hidden",
         }}
       >
-        <div style={isLandscape ? { paddingRight: 52, flexShrink: 0 } : { flexShrink: 0 }}>
-        <SegmentedControl
-          size="xs"
-          fullWidth
-          value={activePane}
-          onChange={(v) => setActivePane(v as "topRight" | "bottomRight")}
-          data={[
-            { label: topLabel, value: "topRight" },
-            { label: bottomLabel, value: "bottomRight" },
-          ]}
-          styles={{
-            root: { flexShrink: 0 },
-            label: { minHeight: 36, display: "flex", alignItems: "center", justifyContent: "center" },
-          }}
-        />
-        </div>
+        {!hidePaneSwitch && (
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 6,
+              flexShrink: 0,
+            }}
+          >
+            <SegmentedControl
+              size="xs"
+              value={activePane}
+              onChange={(v) => setActivePane(v as "topRight" | "bottomRight")}
+              data={[
+                { label: topLabel, value: "topRight" },
+                { label: bottomLabel, value: "bottomRight" },
+              ]}
+              style={{ flex: 1, minWidth: 0 }}
+              styles={{
+                root: { flexShrink: 0 },
+                label: { minHeight: 36, display: "flex", alignItems: "center", justifyContent: "center" },
+              }}
+            />
+            <LandscapeNavDrawer inline />
+          </div>
+        )}
         <Box
           style={{
             flex: 1,
@@ -477,7 +497,7 @@ function MobileBoardShell({
             style={{
               height: "100%",
               overflowY: "auto",
-              display: activePane === "topRight" ? "block" : "none",
+              display: hidePaneSwitch || activePane === "topRight" ? "block" : "none",
             }}
           />
           <Box
@@ -485,7 +505,7 @@ function MobileBoardShell({
             style={{
               height: "100%",
               overflowY: "auto",
-              display: activePane === "bottomRight" ? "block" : "none",
+              display: !hidePaneSwitch && activePane === "bottomRight" ? "block" : "none",
             }}
           />
         </Box>
@@ -494,7 +514,12 @@ function MobileBoardShell({
   );
 }
 
-function TabSwitch({ tab }: { tab: Tab }) {
+function TabSwitch({
+  tab,
+}: {
+  tab: Tab;
+}) {
+  const { t } = useTranslation();
   const { ref: containerRef, width } = useElementSize();
   const layoutMode = useMobileLayout();
   const setIsCompactLayout = useSetAtom(isCompactLayoutAtom);
@@ -522,12 +547,13 @@ function TabSwitch({ tab }: { tab: Tab }) {
     [isCompact, setCompactWindowsState, setWindowsState],
   );
 
-  const renderBoardLayout = (topLabel: string, bottomLabel: string) =>
+  const renderBoardLayout = (topLabel: string, bottomLabel: string, hidePaneSwitch = false) =>
     layoutMode !== "desktop" ? (
       <MobileBoardShell
         layoutMode={layoutMode}
         topLabel={topLabel}
         bottomLabel={bottomLabel}
+        hidePaneSwitch={hidePaneSwitch}
       />
     ) : (
       <Mosaic<ViewId>
@@ -538,31 +564,41 @@ function TabSwitch({ tab }: { tab: Tab }) {
       />
     );
 
+  const movesLabel = t("Board.Tabs.Moves", { defaultValue: "Moves" });
+
   return (
     <Box ref={containerRef} w="100%" h="100%">
       {match(tab.type)
         .with("new", () => <NewTabHome id={tab.value} />)
         .with("play", () => (
           <TreeStateProvider id={tab.value}>
-            {renderBoardLayout("Partita", "Mosse")}
+            {renderBoardLayout(
+              t("Home.Card.PlayChess.Button", { defaultValue: "Play" }),
+              movesLabel,
+              true,
+            )}
             <BoardGame />
           </TreeStateProvider>
         ))
         .with("analysis", () => (
           <TreeStateProvider id={tab.value}>
-            {renderBoardLayout("Analisi", "Mosse")}
+            {renderBoardLayout(
+              t("Board.Tabs.Analysis", { defaultValue: "Analysis" }),
+              movesLabel,
+              true,
+            )}
             <BoardAnalysis />
           </TreeStateProvider>
         ))
         .with("puzzles", () => (
           <TreeStateProvider id={tab.value}>
-            {renderBoardLayout("Puzzle", "Mosse")}
+            {renderBoardLayout("Puzzle", movesLabel, true)}
             <Puzzles id={tab.value} />
           </TreeStateProvider>
         ))
         .with("coach", () => (
           <TreeStateProvider id={tab.value}>
-            {renderBoardLayout("Coach", "Mosse")}
+            {renderBoardLayout("Coach", movesLabel, true)}
             <BoardCoach tabId={tab.value} />
           </TreeStateProvider>
         ))

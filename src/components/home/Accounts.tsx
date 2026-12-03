@@ -17,6 +17,7 @@ import useSWR from "swr";
 import type { DatabaseInfo } from "@/bindings";
 import { commands } from "@/bindings";
 import { sessionsAtom } from "@/state/atoms";
+import { useMobileLayout } from "@/hooks/useMobileLayout";
 import { getChessComAccount } from "@/utils/chess.com/api";
 import { getDatabases } from "@/utils/db";
 import { getLichessAccount } from "@/utils/lichess/api";
@@ -154,6 +155,7 @@ function AccountModal({
   addChessCom: (player: string, username: string) => void;
 }) {
   const { t } = useTranslation();
+  const isMobile = useMobileLayout() !== "desktop";
   const sessions = useAtomValue(sessionsAtom);
   const [username, setUsername] = useState("");
   const [player, setPlayer] = useState<string>("");
@@ -174,7 +176,12 @@ function AccountModal({
   }
 
   return (
-    <Modal opened={open} onClose={() => setOpen(false)} title={t("Home.Accounts.Add")}>
+    <Modal
+      opened={open}
+      onClose={() => setOpen(false)}
+      title={t("Home.Accounts.Add")}
+      fullScreen={isMobile}
+    >
       <form
         onSubmit={(e) => {
           e.preventDefault();

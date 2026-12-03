@@ -206,7 +206,8 @@ export async function saveToFile({
         if (userChoice === null) {
             return false;
         }
-        if (userChoice.endsWith(".pgn")) {
+        const isContentUri = userChoice.startsWith("content://");
+        if (isContentUri || userChoice.endsWith(".pgn")) {
             filePath = userChoice;
         } else {
             // on Linux filters for userChoice seemingly don't work
@@ -215,7 +216,13 @@ export async function saveToFile({
         }
 
         if (isTempFile && fileOrigin) {
-            await copyFile(fileOrigin.file.path, filePath);
+            if (isContentUri) {
+                const { readTextFile } = await import("@tauri-apps/plugin-fs");
+                const raw = await readTextFile(fileOrigin.file.path);
+                unwrap(await commands.writeTextToPath(filePath, raw, false));
+            } else {
+                await copyFile(fileOrigin.file.path, filePath);
+            }
         }
 
         const numGames = isTempFile && fileOrigin ? fileOrigin.file.numGames : 1;
@@ -224,7 +231,7 @@ export async function saveToFile({
             gameNumber: fileOrigin?.gameNumber ?? 0,
             file: {
                 type: "file",
-                name: filePath,
+                name: isContentUri ? `${suggestedName}.pgn` : filePath,
                 path: filePath,
                 numGames,
                 metadata: {

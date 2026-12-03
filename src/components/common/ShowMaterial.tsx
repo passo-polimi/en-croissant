@@ -65,16 +65,16 @@ export default function ShowMaterial({
   ));
 
   return (
-    <Group gap="xs">
-      <Group gap="xs">
-        {shouldShow(pieces.p) && <Group gap="0">{pawns}</Group>}
-        {shouldShow(pieces.n) && <Group gap="0">{knights}</Group>}
-        {shouldShow(pieces.b) && <Group gap="0">{bishops}</Group>}
-        {shouldShow(pieces.r) && <Group gap="0">{rooks}</Group>}
-        {shouldShow(pieces.q) && <Group gap="0">{queens}</Group>}
+    <Group gap={6} wrap="nowrap" align="center" style={{ flexShrink: 0 }}>
+      <Group gap={6} wrap="nowrap" align="center">
+        {shouldShow(pieces.p) && <Group gap={0} wrap="nowrap">{pawns}</Group>}
+        {shouldShow(pieces.n) && <Group gap={0} wrap="nowrap">{knights}</Group>}
+        {shouldShow(pieces.b) && <Group gap={0} wrap="nowrap">{bishops}</Group>}
+        {shouldShow(pieces.r) && <Group gap={0} wrap="nowrap">{rooks}</Group>}
+        {shouldShow(pieces.q) && <Group gap={0} wrap="nowrap">{queens}</Group>}
       </Group>
       {compare(diff) && (
-        <Text fz="sm" lh={1}>
+        <Text fz="sm" lh={1} style={{ whiteSpace: "nowrap", marginLeft: 4 }}>
           +{Math.abs(diff)}
         </Text>
       )}

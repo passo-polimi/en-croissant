@@ -134,6 +134,7 @@ function PuzzleBoard({
         }}
         style={{
           maxWidth: parentHeight,
+          margin: "0 auto",
         }}
       >
         <PromotionModal

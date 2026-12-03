@@ -56,6 +56,7 @@ export interface CoachPanelProps {
   onToggleShowAllBadges: () => void;
   engineWarningDismissed?: boolean;
   onReopenEngineWarning?: () => void;
+  embedded?: boolean;
 }
 
 function getClassificationBadgeColor(cls: MoveClassification): string {
@@ -112,18 +113,19 @@ export const CoachPanel: React.FC<CoachPanelProps> = ({
   onToggleShowAllBadges,
   engineWarningDismissed = false,
   onReopenEngineWarning,
+  embedded = false,
 }) => {
   return (
     <Card
-      withBorder
-      radius="md"
-      p="sm"
+      withBorder={!embedded}
+      radius={embedded ? 0 : "md"}
+      p={embedded ? 0 : "sm"}
       style={{
         display: "flex",
         flexDirection: "column",
-        gap: "10px",
+        gap: embedded ? "8px" : "10px",
         height: "100%",
-        background: "var(--mantine-color-default)",
+        background: embedded ? "transparent" : "var(--mantine-color-default)",
       }}
     >
       {/* Header: Coach Avatar + Name + Opening + Controls */}
@@ -166,7 +168,7 @@ export const CoachPanel: React.FC<CoachPanelProps> = ({
                 variant="light"
                 color="yellow"
                 onClick={onReopenEngineWarning}
-                size="md"
+                size={embedded ? "lg" : "md"}
                 aria-label="Mostra avviso motore"
               >
                 <IconAlertTriangle size={18} />
@@ -178,7 +180,7 @@ export const CoachPanel: React.FC<CoachPanelProps> = ({
               variant={ttsEnabled ? "filled" : "subtle"}
               color="blue"
               onClick={onToggleTts}
-              size="md"
+              size={embedded ? "lg" : "md"}
             >
               {ttsEnabled ? <IconVolume size={18} /> : <IconVolumeOff size={18} />}
             </ActionIcon>
@@ -203,7 +205,7 @@ export const CoachPanel: React.FC<CoachPanelProps> = ({
         )}
 
         <Switch
-          size="xs"
+          size={embedded ? "sm" : "xs"}
           checked={showAllBadges}
           onChange={onToggleShowAllBadges}
           label="Tutti i simboli"
@@ -213,15 +215,15 @@ export const CoachPanel: React.FC<CoachPanelProps> = ({
       {/* Speech bubble */}
       <Paper
         withBorder
-        p="sm"
+        p="xs"
         radius="md"
         style={{
           background: "var(--mantine-color-body)",
-          minHeight: "58px",
+          minHeight: 0,
           display: "flex",
           flexDirection: "column",
-          justifyContent: "center",
-          gap: "8px",
+          justifyContent: "flex-start",
+          gap: "6px",
           flex: 1,
           overflowY: "auto",
         }}
@@ -235,10 +237,11 @@ export const CoachPanel: React.FC<CoachPanelProps> = ({
           <Group gap="xs">
             {canShowWhy && onShowWhy && (
               <Button
-                size="compact-xs"
+                size={embedded ? "xs" : "compact-xs"}
+                h={embedded ? 34 : undefined}
                 variant="light"
                 color="orange"
-                leftSection={<IconEye size={13} />}
+                leftSection={<IconEye size={14} />}
                 onClick={onShowWhy}
               >
                 Mostra perché
@@ -246,10 +249,11 @@ export const CoachPanel: React.FC<CoachPanelProps> = ({
             )}
             {canShowThreat && onShowThreat && (
               <Button
-                size="compact-xs"
+                size={embedded ? "xs" : "compact-xs"}
+                h={embedded ? 34 : undefined}
                 variant="light"
                 color="red"
-                leftSection={<IconShieldExclamation size={13} />}
+                leftSection={<IconShieldExclamation size={14} />}
                 onClick={onShowThreat}
               >
                 Cosa minaccia?
@@ -289,12 +293,13 @@ export const CoachPanel: React.FC<CoachPanelProps> = ({
 
       {/* Interactive Controls (Hint, Takeback, Resign) */}
       {!isGameOver && (
-        <Group justify="space-between" align="center" gap="xs" wrap="nowrap">
+        <Group justify="space-between" align="center" gap={6} wrap="nowrap">
           <Button
             variant="light"
             color="yellow"
             size="xs"
-            px={8}
+            h={embedded ? 38 : undefined}
+            px={6}
             style={{ flex: 1, minWidth: 0 }}
             leftSection={<IconBulb size={14} />}
             disabled={!canHint || hintLevel >= maxHintsAllowed || isViewingHistory}
@@ -308,7 +313,8 @@ export const CoachPanel: React.FC<CoachPanelProps> = ({
           <Button
             variant="default"
             size="xs"
-            px={8}
+            h={embedded ? 38 : undefined}
+            px={6}
             style={{ flex: 1, minWidth: 0 }}
             leftSection={<IconArrowBack size={14} />}
             disabled={!canTakeback}
@@ -321,7 +327,8 @@ export const CoachPanel: React.FC<CoachPanelProps> = ({
             variant="subtle"
             color="red"
             size="xs"
-            px={8}
+            h={embedded ? 38 : undefined}
+            px={6}
             style={{ flex: 1, minWidth: 0 }}
             leftSection={<IconFlag size={14} />}
             onClick={onResign}

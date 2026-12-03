@@ -611,7 +611,7 @@ impl GameManager {
             config,
             polyglot_book,
             polyglot_max_ply,
-        } = apply_opening_book(config)?;
+        } = apply_opening_book(&app, config)?;
         let castling_mode = CastlingMode::detect(
             config
                 .clone()
@@ -687,6 +687,7 @@ impl GameManager {
         let game = self
             .games
             .get(game_id)
+            .map(|g| Arc::clone(&*g))
             .ok_or_else(|| Error::GameNotFound(game_id.to_string()))?;
         let controller = game.read().await;
         Ok(controller.get_state())
@@ -701,6 +702,7 @@ impl GameManager {
         let game = self
             .games
             .get(game_id)
+            .map(|g| Arc::clone(&*g))
             .ok_or_else(|| Error::GameNotFound(game_id.to_string()))?;
 
         let mut controller = game.write().await;
@@ -744,6 +746,7 @@ impl GameManager {
         let game = self
             .games
             .get(game_id)
+            .map(|g| Arc::clone(&*g))
             .ok_or_else(|| Error::GameNotFound(game_id.to_string()))?;
 
         let mut controller = game.write().await;
@@ -787,6 +790,7 @@ impl GameManager {
         let game = self
             .games
             .get(game_id)
+            .map(|g| Arc::clone(&*g))
             .ok_or_else(|| Error::GameNotFound(game_id.to_string()))?;
 
         let mut controller = game.write().await;
@@ -823,13 +827,35 @@ impl GameManager {
             if let Some(engine) = &controller.white_engine {
                 let mut proc = engine.lock().await;
                 let _ = proc.quit().await;
+                proc.kill_sync();
             }
             if let Some(engine) = &controller.black_engine {
                 let mut proc = engine.lock().await;
                 let _ = proc.quit().await;
+                proc.kill_sync();
             }
         }
         Ok(())
+    }
+
+    pub fn kill_all_sync(&self) {
+        for entry in self.games.iter() {
+            if let Ok(mut controller) = entry.value().try_write() {
+                if let Some(tx) = controller.shutdown_tx.take() {
+                    let _ = tx.send(true);
+                }
+                if let Some(engine) = &controller.white_engine {
+                    if let Ok(mut proc) = engine.try_lock() {
+                        proc.kill_sync();
+                    }
+                }
+                if let Some(engine) = &controller.black_engine {
+                    if let Ok(mut proc) = engine.try_lock() {
+                        proc.kill_sync();
+                    }
+                }
+            }
+        }
     }
 
     pub async fn get_engine_logs(
@@ -840,6 +866,7 @@ impl GameManager {
         let game = self
             .games
             .get(game_id)
+            .map(|g| Arc::clone(&*g))
             .ok_or_else(|| Error::GameNotFound(game_id.to_string()))?;
 
         let controller = game.read().await;
@@ -1035,8 +1062,8 @@ fn select_random_pgn_entry(input: impl Read) -> Result<OpeningBookSelection, Err
     })
 }
 
-fn read_zip_inner(path: &str) -> Result<(String, Vec<u8>), Error> {
-    let file = File::open(path)?;
+fn read_zip_inner(app: &AppHandle, path: &str) -> Result<(String, Vec<u8>), Error> {
+    let file = crate::fs::open_readable_file(app, std::path::Path::new(path))?;
     let mut archive = zip::ZipArchive::new(BufReader::new(file))?;
     if archive.len() != 1 {
         return Err(std::io::Error::new(
@@ -1093,7 +1120,8 @@ fn choose_weighted_index(weights: &[u16], rng: &mut impl Rng) -> usize {
     weights.len().saturating_sub(1)
 }
 
-fn apply_opening_book(config: GameConfig) -> Result<OpeningBookResult, Error> {
+fn apply_opening_book(app: &AppHandle, config: GameConfig) -> Result<OpeningBookResult, Error> {
+    use tauri::Manager;
     let Some(opening_book) = &config.opening_book else {
         return Ok(OpeningBookResult {
             config,
@@ -1120,20 +1148,42 @@ fn apply_opening_book(config: GameConfig) -> Result<OpeningBookResult, Error> {
         Skip,
     }
 
+    let load_polyglot_bytes = |data: &[u8]| -> Result<PolyglotBook, Error> {
+        let cache_dir = app.path().app_cache_dir()?;
+        std::fs::create_dir_all(&cache_dir)?;
+        let mut temp = tempfile::NamedTempFile::new_in(&cache_dir)?;
+        temp.write_all(data)?;
+        temp.flush()?;
+        let temp_path = temp.path().to_str().ok_or_else(|| {
+            std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "Temporary Polyglot book path is not valid UTF-8",
+            )
+        })?;
+        Ok(PolyglotBook::load(temp_path)?)
+    };
+
     let action = match ext.as_deref() {
-        Some("epd") => {
-            BookAction::Selection(select_random_epd_entry(BufReader::new(File::open(path)?))?)
-        }
-        Some("pgn") => BookAction::Selection(select_random_pgn_entry(File::open(path)?)?),
+        Some("epd") => BookAction::Selection(select_random_epd_entry(BufReader::new(
+            crate::fs::open_readable_file(app, std::path::Path::new(path))?,
+        ))?),
+        Some("pgn") => BookAction::Selection(select_random_pgn_entry(
+            crate::fs::open_readable_file(app, std::path::Path::new(path))?,
+        )?),
         Some("bin") => {
             if is_human_vs_human {
                 BookAction::Skip
+            } else if crate::fs::is_content_uri(std::path::Path::new(path)) {
+                let mut f = crate::fs::open_readable_file(app, std::path::Path::new(path))?;
+                let mut data = Vec::new();
+                f.read_to_end(&mut data)?;
+                BookAction::Polyglot(load_polyglot_bytes(&data)?)
             } else {
                 BookAction::Polyglot(PolyglotBook::load(path)?)
             }
         }
         Some("zip") => {
-            let (inner_name, data) = read_zip_inner(path)?;
+            let (inner_name, data) = read_zip_inner(app, path)?;
             match opening_book_ext(&inner_name) {
                 Some("epd") => BookAction::Selection(select_random_epd_entry(BufReader::new(
                     Cursor::new(data),
@@ -1143,16 +1193,7 @@ fn apply_opening_book(config: GameConfig) -> Result<OpeningBookResult, Error> {
                     if is_human_vs_human {
                         BookAction::Skip
                     } else {
-                        let mut temp = tempfile::NamedTempFile::new()?;
-                        temp.write_all(&data)?;
-                        temp.flush()?;
-                        let temp_path = temp.path().to_str().ok_or_else(|| {
-                            std::io::Error::new(
-                                std::io::ErrorKind::InvalidData,
-                                "Temporary Polyglot book path is not valid UTF-8",
-                            )
-                        })?;
-                        BookAction::Polyglot(PolyglotBook::load(temp_path)?)
+                        BookAction::Polyglot(load_polyglot_bytes(&data)?)
                     }
                 }
                 _ => {
@@ -1322,11 +1363,13 @@ async fn game_loop(
                     }
 
                     let (white_time, black_time) = ctrl.get_current_times();
-                    let _ = ClockUpdateEvent {
-                        game_id: game_id.clone(),
-                        white_time,
-                        black_time,
-                    }.emit(&app);
+                    if white_time.is_some() || black_time.is_some() {
+                        let _ = ClockUpdateEvent {
+                            game_id: game_id.clone(),
+                            white_time,
+                            black_time,
+                        }.emit(&app);
+                    }
 
                     is_finished = ctrl.status != GameStatus::Playing;
                 }

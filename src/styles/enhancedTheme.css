@@ -26,13 +26,13 @@ html[data-ui-theme="enhanced"] {
   --chess-shadow-lg: 0 8px 30px rgba(0, 0, 0, 0.45);
 }
 
-html[data-ui-theme="enhanced"] body {
+html[data-ui-theme="enhanced"][data-mantine-color-scheme="dark"] body {
   background-color: var(--chess-bg-canvas) !important;
   color: var(--chess-text-primary);
 }
 
 /* 2. Container e card Mantine */
-html[data-ui-theme="enhanced"] .mantine-Paper-root {
+html[data-ui-theme="enhanced"][data-mantine-color-scheme="dark"] .mantine-Paper-root {
   background-color: var(--chess-bg-surface);
   border-radius: var(--chess-radius-md);
   border-color: var(--chess-border-subtle);
@@ -40,62 +40,53 @@ html[data-ui-theme="enhanced"] .mantine-Paper-root {
   transition: background-color 0.2s ease, border-color 0.2s ease;
 }
 
-html[data-ui-theme="enhanced"] .mantine-AppShell-root,
-html[data-ui-theme="enhanced"] .mantine-AppShell-main {
+html[data-ui-theme="enhanced"][data-mantine-color-scheme="dark"] .mantine-AppShell-root,
+html[data-ui-theme="enhanced"][data-mantine-color-scheme="dark"] .mantine-AppShell-main {
   background-color: var(--chess-bg-canvas) !important;
 }
 
 /* 3. Sidebar sinistra e TopBar */
-html[data-ui-theme="enhanced"] .mantine-AppShell-navbar {
+html[data-ui-theme="enhanced"][data-mantine-color-scheme="dark"] .mantine-AppShell-navbar {
   background-color: #1e1d1a !important;
   border-right: 1px solid var(--chess-border-subtle) !important;
 }
 
-html[data-ui-theme="enhanced"] .mantine-AppShell-header {
+html[data-ui-theme="enhanced"][data-mantine-color-scheme="dark"] .mantine-AppShell-header {
   background-color: var(--chess-bg-surface) !important;
   border-bottom: 1px solid var(--chess-border-subtle) !important;
 }
 
-/* 4. Pulsanti */
+/* 4. Pulsanti (colori semantici gestiti da Mantine primaryColor: chessGreen) */
 html[data-ui-theme="enhanced"] .mantine-Button-root {
   border-radius: var(--chess-radius-sm);
   font-weight: 600;
   transition: all 0.15s cubic-bezier(0.2, 0, 0, 1);
 }
 
-html[data-ui-theme="enhanced"] .mantine-Button-root[data-variant="filled"] {
-  background-color: var(--chess-green) !important;
-  color: #ffffff !important;
-}
-
-html[data-ui-theme="enhanced"] .mantine-Button-root[data-variant="filled"]:hover {
-  background-color: var(--chess-green-hover) !important;
+html[data-ui-theme="enhanced"] .mantine-Button-root[data-variant="filled"]:not([data-disabled="true"]):hover {
   transform: translateY(-1px);
 }
 
-html[data-ui-theme="enhanced"] .mantine-Button-root[data-variant="light"] {
-  background-color: var(--chess-green-subtle) !important;
-  color: #a3d374 !important;
-}
-
-html[data-ui-theme="enhanced"] .mantine-Button-root[data-variant="light"]:hover {
-  background-color: rgba(129, 182, 76, 0.25) !important;
+html[data-ui-theme="enhanced"][data-mantine-color-scheme="dark"] .mantine-Button-root[data-disabled="true"] {
+  background-color: var(--chess-bg-surface-elevated);
+  border: 1px solid var(--chess-border);
+  color: var(--chess-text-muted);
 }
 
 /* 5. Input e Form */
-html[data-ui-theme="enhanced"] .mantine-Input-input,
-html[data-ui-theme="enhanced"] .mantine-TextInput-input,
-html[data-ui-theme="enhanced"] .mantine-Select-input,
-html[data-ui-theme="enhanced"] .mantine-Textarea-input {
+html[data-ui-theme="enhanced"][data-mantine-color-scheme="dark"] .mantine-Input-input,
+html[data-ui-theme="enhanced"][data-mantine-color-scheme="dark"] .mantine-TextInput-input,
+html[data-ui-theme="enhanced"][data-mantine-color-scheme="dark"] .mantine-Select-input,
+html[data-ui-theme="enhanced"][data-mantine-color-scheme="dark"] .mantine-Textarea-input {
   background-color: var(--chess-bg-surface-elevated) !important;
   border: 1px solid var(--chess-border) !important;
   border-radius: var(--chess-radius-sm) !important;
   color: var(--chess-text-primary) !important;
 }
 
-html[data-ui-theme="enhanced"] .mantine-Input-input:focus,
-html[data-ui-theme="enhanced"] .mantine-TextInput-input:focus,
-html[data-ui-theme="enhanced"] .mantine-Select-input:focus {
+html[data-ui-theme="enhanced"][data-mantine-color-scheme="dark"] .mantine-Input-input:focus,
+html[data-ui-theme="enhanced"][data-mantine-color-scheme="dark"] .mantine-TextInput-input:focus,
+html[data-ui-theme="enhanced"][data-mantine-color-scheme="dark"] .mantine-Select-input:focus {
   border-color: var(--chess-green) !important;
 }
 
@@ -105,7 +96,7 @@ html[data-ui-theme="enhanced"] .mantine-Tabs-tab {
   font-weight: 600;
 }
 
-html[data-ui-theme="enhanced"] .mantine-Tabs-tab[data-active="true"] {
+html[data-ui-theme="enhanced"][data-mantine-color-scheme="dark"] .mantine-Tabs-tab[data-active="true"] {
   background-color: var(--chess-bg-surface-elevated);
   border-bottom-color: var(--chess-green);
   color: #ffffff;

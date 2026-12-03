@@ -27,17 +27,15 @@ zip = "9.5.0"
 tokio = { version = "1.33", features = ["full"] }
 futures-util = "0.3.24"
 flate2 = "1"
-reqwest = { version = "0.13.5", features = ["stream", "blocking", "json"] }
+reqwest = { version = "0.12", default-features = false, features = ["stream", "blocking", "json", "rustls-tls-webpki-roots", "http2"] }
 shakmaty = "0.30.0"
 pgn-reader = "0.29.0"
 aix-chess-compression = { git = "https://github.com/franciscoBSalgueiro/aix", package = "aix-chess-compression" }
 csv = "1.1.6"
 lazy_static = "1.4.0"
-btoi = "0.4.2"
 rusqlite = { version = "0.41.1", features = ["bundled"] }
 bzip2 = "0.4.3"
 zstd = "0.14.3"
-rayon = "1.6.1"
 chrono = "0.4.23"
 derivative = "2.2.0"
 dashmap = "6.0.1"
@@ -77,7 +75,6 @@ duckdb = { git = "https://github.com/duckdb/duckdb-rs", rev = "4acbea84794582c4c
   "vscalar",
 ] }
 r2d2 = "0.8.10"
-lazy-regex = "3.5"
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-cli = "2.5.0"
@@ -95,3 +92,11 @@ default = ["custom-protocol"]
 # this feature is used for production builds where `devPath` points to the filesystem
 # DO NOT remove this
 custom-protocol = ["tauri/custom-protocol"]
+
+[profile.dev.package."*"]
+debug = false
+
+[profile.release]
+lto = "thin"
+strip = true
+codegen-units = 1

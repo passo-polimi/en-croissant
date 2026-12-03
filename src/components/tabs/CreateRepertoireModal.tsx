@@ -4,6 +4,7 @@ import { INITIAL_FEN } from "chessops/fen";
 import { useAtom, useSetAtom, useStore } from "jotai";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useMobileLayout } from "@/hooks/useMobileLayout";
 import { activeTabAtom, addRecentFileAtom, tabFamily, tabsAtom } from "@/state/atoms";
 import { headersToPGN } from "@/utils/chess";
 import { createFile } from "@/utils/files";
@@ -87,11 +88,15 @@ export default function CreateRepertoireModal({
     setOpened(false);
   }
 
+  const isMobile = useMobileLayout() !== "desktop";
+
   return (
     <Modal
       opened={opened}
       onClose={() => setOpened(false)}
       title={t("Home.Card.NewRepertoire.Title")}
+      fullScreen={isMobile}
+      centered={!isMobile}
     >
       <form
         onSubmit={(e) => {

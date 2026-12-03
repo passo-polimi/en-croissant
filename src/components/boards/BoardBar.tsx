@@ -15,23 +15,35 @@ export function BoardBar({ name, rating, onNameClick, height, children }: BoardB
       ml="2.5rem"
       mr="xs"
       h={height}
+      gap="xs"
       justify="space-between"
       wrap="nowrap"
-      align="flex-end"
-      style={{ flexShrink: 0 }}
+      align="center"
+      style={{ flexShrink: 0, overflow: "hidden" }}
     >
-      <Group gap={6} align="baseline" style={{ minWidth: 0, flexShrink: 1 }}>
-        <Text fw="bold" size="md" truncate style={{ cursor: "pointer" }} onClick={onNameClick}>
+      <Group
+        gap={6}
+        wrap="nowrap"
+        align="baseline"
+        style={{ minWidth: 0, flex: 1, overflow: "hidden" }}
+      >
+        <Text
+          fw="bold"
+          size="md"
+          truncate="end"
+          style={{ cursor: "pointer", minWidth: 0 }}
+          onClick={onNameClick}
+        >
           {name !== "?" && name}
         </Text>
         {rating && (
-          <Text size="xs" c="dimmed" style={{ flexShrink: 0 }}>
+          <Text size="xs" c="dimmed" style={{ flexShrink: 0, whiteSpace: "nowrap" }}>
             ({rating})
           </Text>
         )}
       </Group>
 
-      <Group align="flex-end" wrap="nowrap" style={{ flexShrink: 0 }}>
+      <Group align="center" wrap="nowrap" gap={6} style={{ flexShrink: 0 }}>
         {children}
       </Group>
     </Group>

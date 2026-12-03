@@ -12,22 +12,17 @@ import ProgressButton from "@/components/common/ProgressButton";
 import { TreeStateContext } from "@/components/common/TreeStateContext";
 import { activeTabAtom, currentReportModalOpenAtom } from "@/state/atoms";
 import { ANNOTATION_INFO, isBasicAnnotation } from "@/utils/annotation";
-import { getGameStats, getMainLine } from "@/utils/chess";
+import { getGameStats } from "@/utils/chess";
 import classes from "./AnalysisPanel.module.css";
-import ReportModal from "./ReportModal";
 
-function ReportPanel() {
+export function ReportSummaryHeader() {
   const { t } = useTranslation();
-
   const activeTab = useAtomValue(activeTabAtom);
-
   const store = useContext(TreeStateContext)!;
   const root = useStore(store, (s) => s.root);
-  const [reportingMode, setReportingMode] = useAtom(currentReportModalOpenAtom);
-
+  const [, setReportingMode] = useAtom(currentReportModalOpenAtom);
   const inProgress = useStore(store, (s) => s.report.inProgress);
   const setInProgress = useStore(store, (s) => s.setReportInProgress);
-
   const stats = useMemo(() => getGameStats(root), [root]);
 
   const handleCancel = useCallback(() => {
@@ -38,53 +33,57 @@ function ReportPanel() {
     setReportingMode(true);
   }, [setReportingMode]);
 
-  const closeReportingMode = useCallback(() => {
-    setReportingMode(false);
+  return (
+    <Stack gap="xs">
+      <ProgressButton
+        id={`report_${activeTab}`}
+        redoable
+        disabled={root.children.length === 0}
+        leftIcon={<IconZoomCheck size="0.875rem" />}
+        onClick={openReportingMode}
+        onCancel={handleCancel}
+        initInstalled={false}
+        labels={{
+          action: t("Board.Analysis.GenerateReport"),
+          completed: t("Board.Analysis.ReportGenerated"),
+          inProgress: t("Board.Analysis.GeneratingReport"),
+        }}
+        inProgress={inProgress}
+        setInProgress={setInProgress}
+      />
+
+      {stats.whiteAccuracy > 0 && stats.blackAccuracy > 0 && (
+        <Group grow>
+          <AccuracyCard
+            color={t("Common.WHITE")}
+            accuracy={stats.whiteAccuracy}
+            cpl={stats.whiteCPL}
+          />
+          <AccuracyCard
+            color={t("Common.BLACK")}
+            accuracy={stats.blackAccuracy}
+            cpl={stats.blackCPL}
+          />
+        </Group>
+      )}
+    </Stack>
+  );
+}
+
+function ReportPanel() {
+  const store = useContext(TreeStateContext)!;
+  const root = useStore(store, (s) => s.root);
+  const [, setReportingMode] = useAtom(currentReportModalOpenAtom);
+  const inProgress = useStore(store, (s) => s.report.inProgress);
+  const stats = useMemo(() => getGameStats(root), [root]);
+
+  const openReportingMode = useCallback(() => {
+    setReportingMode(true);
   }, [setReportingMode]);
 
   return (
-    <ScrollArea offsetScrollbars>
-      <ReportModal
-        tab={activeTab!}
-        initialFen={root.fen}
-        moves={getMainLine(root)}
-        reportingMode={reportingMode}
-        closeReportingMode={closeReportingMode}
-        setInProgress={setInProgress}
-      />
-      <Stack mb="lg" gap="0.4rem" mr="xs">
-        <ProgressButton
-          id={`report_${activeTab}`}
-          redoable
-          disabled={root.children.length === 0}
-          leftIcon={<IconZoomCheck size="0.875rem" />}
-          onClick={openReportingMode}
-          onCancel={handleCancel}
-          initInstalled={false}
-          labels={{
-            action: t("Board.Analysis.GenerateReport"),
-            completed: t("Board.Analysis.ReportGenerated"),
-            inProgress: t("Board.Analysis.GeneratingReport"),
-          }}
-          inProgress={inProgress}
-          setInProgress={setInProgress}
-        />
-
-        {stats.whiteAccuracy > 0 && stats.blackAccuracy > 0 && (
-          <Group grow>
-            <AccuracyCard
-              color={t("Common.WHITE")}
-              accuracy={stats.whiteAccuracy}
-              cpl={stats.whiteCPL}
-            />
-            <AccuracyCard
-              color={t("Common.BLACK")}
-              accuracy={stats.blackAccuracy}
-              cpl={stats.blackCPL}
-            />
-          </Group>
-        )}
-
+    <ScrollArea h="100%" p="xs" offsetScrollbars>
+      <Stack mb="lg" gap="xs">
         <Paper withBorder p="md">
           <EvalChart isAnalysing={inProgress} startAnalysis={openReportingMode} />
         </Paper>

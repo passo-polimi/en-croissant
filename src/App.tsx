@@ -7,6 +7,7 @@ import {
   MantineProvider,
   Textarea,
   TextInput,
+  Tooltip,
   v8CssVariablesResolver,
 } from "@mantine/core";
 import { Notifications } from "@mantine/notifications";
@@ -233,12 +234,18 @@ function useAppStartup() {
       };
     };
 
+    let cancelled = false;
     let detachFn: (() => void) | undefined;
     startupSequence().then((fn) => {
-      detachFn = fn;
+      if (cancelled) {
+        fn?.();
+      } else {
+        detachFn = fn;
+      }
     });
 
     return () => {
+      cancelled = true;
       if (detachFn) detachFn();
     };
   }, [setTabs, setActiveTab]);
@@ -260,10 +267,41 @@ export default function App() {
   }, [uiThemeMode]);
 
   useEffect(() => {
+    let isAndroid = false;
+    try {
+      isAndroid = platform() === "android" || platform() === "ios";
+    } catch {
+      isAndroid = false;
+    }
+    if (!isAndroid) return;
+    const bridge = (
+      window as unknown as {
+        AndroidBridge?: {
+          getStatusBarHeightDp?: () => number;
+          getNavigationBarHeightDp?: () => number;
+        };
+      }
+    ).AndroidBridge;
+    const applyInsets = () => {
+      const dp = bridge?.getStatusBarHeightDp?.();
+      const safeDp = typeof dp === "number" && Number.isFinite(dp) && dp > 0 ? dp : 24;
+      document.documentElement.style.setProperty("--android-safe-top", `${safeDp}px`);
+      const bottomDp = bridge?.getNavigationBarHeightDp?.();
+      if (typeof bottomDp === "number" && Number.isFinite(bottomDp) && bottomDp >= 0) {
+        document.documentElement.style.setProperty("--android-safe-bottom", `${bottomDp}px`);
+      }
+    };
+    applyInsets();
+    const timer = window.setTimeout(applyInsets, 400);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
     document.documentElement.style.fontSize = `${fontSize}%`;
   }, [fontSize]);
 
   useEffect(() => {
+    let cancelled = false;
     let unlisten: (() => void) | undefined;
 
     void listen<[number, number, string | null]>("convert_progress", (event) => {
@@ -276,15 +314,27 @@ export default function App() {
         sourceFileName: sourceFileName ?? prev.sourceFileName,
       }));
     }).then((fn) => {
-      unlisten = fn;
+      if (cancelled) {
+        fn();
+      } else {
+        unlisten = fn;
+      }
     });
 
     return () => {
+      cancelled = true;
       unlisten?.();
     };
   }, [setDatabaseConversionState]);
 
   const isEnhanced = uiThemeMode === "enhanced";
+  let isMobilePlatform = false;
+  try {
+    const p = platform();
+    isMobilePlatform = p === "android" || p === "ios";
+  } catch {
+    isMobilePlatform = false;
+  }
 
   const theme = createTheme({
     defaultRadius: isEnhanced ? "md" : "sm",
@@ -331,6 +381,11 @@ export default function App() {
           ],
         },
     components: {
+      Tooltip: Tooltip.extend({
+        defaultProps: {
+          disabled: isMobilePlatform,
+        },
+      }),
       ActionIcon: ActionIcon.extend({
         defaultProps: {
           variant: "transparent",

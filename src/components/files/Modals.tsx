@@ -4,6 +4,7 @@ import { resolve, dirname } from "@tauri-apps/api/path";
 import { exists, mkdir, rename, writeTextFile } from "@tauri-apps/plugin-fs";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useMobileLayout } from "@/hooks/useMobileLayout";
 import { createFile } from "@/utils/files";
 import GenericCard from "../common/GenericCard";
 import type { Directory, FileMetadata, FileType } from "./file";
@@ -73,8 +74,16 @@ export function CreateModal({
     }
   }
 
+  const isMobile = useMobileLayout() !== "desktop";
+
   return (
-    <Modal opened={opened} onClose={() => setOpened(false)} title={t("Files.Create.Title")}>
+    <Modal
+      opened={opened}
+      onClose={() => setOpened(false)}
+      title={t("Files.Create.Title")}
+      fullScreen={isMobile}
+      centered={!isMobile}
+    >
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -97,7 +106,7 @@ export function CreateModal({
             {t("Files.FileType")}
           </Text>
 
-          <SimpleGrid cols={3}>
+          <SimpleGrid cols={{ base: 2, sm: 3 }}>
             {FILE_TYPES.map((v) => (
               <GenericCard
                 key={v.value}
@@ -175,8 +184,16 @@ export function EditModal({
     setOpened(false);
   }
 
+  const isMobile = useMobileLayout() !== "desktop";
+
   return (
-    <Modal opened={opened} onClose={() => setOpened(false)} title={t("Files.Edit.Title")}>
+    <Modal
+      opened={opened}
+      onClose={() => setOpened(false)}
+      title={t("Files.Edit.Title")}
+      fullScreen={isMobile}
+      centered={!isMobile}
+    >
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -197,7 +214,7 @@ export function EditModal({
             {t("Files.FileType")}
           </Text>
 
-          <SimpleGrid cols={3}>
+          <SimpleGrid cols={{ base: 2, sm: 3 }}>
             {FILE_TYPES.map((v) => (
               <GenericCard
                 key={v.value}
@@ -264,11 +281,15 @@ export function CreateDirectoryModal({
     }
   }
 
+  const isMobile = useMobileLayout() !== "desktop";
+
   return (
     <Modal
       opened={opened}
       onClose={() => setOpened(false)}
       title={t("Files.CreateDirectory.Title")}
+      fullScreen={isMobile}
+      centered={!isMobile}
     >
       <form
         onSubmit={(e) => {

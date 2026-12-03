@@ -1,5 +1,6 @@
-import { Box, Group } from "@mantine/core";
+import { Box, Group, Stack } from "@mantine/core";
 import type { ReactNode } from "react";
+import { useMobileLayout } from "@/hooks/useMobileLayout";
 import classes from "./GridLayout.module.css";
 
 function GridLayout({
@@ -13,6 +14,18 @@ function GridLayout({
   preview: ReactNode;
   compactSearch?: boolean;
 }) {
+  const isPortrait = useMobileLayout() === "portrait";
+
+  if (isPortrait) {
+    return (
+      <Stack h="100%" gap="xs" style={{ overflowY: "auto" }}>
+        <Box className={compactSearch ? classes.compactSearch : classes.search}>{search}</Box>
+        <Box style={{ minHeight: 240, flexShrink: 0 }}>{table}</Box>
+        <Box style={{ minHeight: 280, flexShrink: 0 }}>{preview}</Box>
+      </Stack>
+    );
+  }
+
   return (
     <Group grow h="100%">
       <Box

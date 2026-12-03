@@ -268,7 +268,7 @@ export default function ImportModal({
               {t("Files.FileType")}
             </Text>
 
-            <SimpleGrid cols={3}>
+            <SimpleGrid cols={{ base: 2, sm: 3 }}>
               {FILE_TYPES.map((v) => (
                 <GenericCard
                   key={v.value}

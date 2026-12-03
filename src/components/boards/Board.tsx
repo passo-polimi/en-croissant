@@ -385,7 +385,7 @@ function Board({
   const { ref: containerRef, height: containerHeight } = useElementSize();
   const layoutMode = useMobileLayout();
   const isMobile = layoutMode !== "desktop";
-  const evalBarWidth = isMobile ? 8 : 25;
+  const evalBarWidth = isMobile ? 14 : 25;
 
   return (
     <>

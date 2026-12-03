@@ -11,12 +11,13 @@ import {
   Tooltip,
   UnstyledButton,
 } from "@mantine/core";
-import { useAtom, useSetAtom, useStore } from "jotai";
+import { useAtom, useAtomValue, useSetAtom, useStore } from "jotai";
 import { useCallback, useEffect, useState } from "react";
 import {
   activeTabAtom,
   addRecentFileAtom,
   deckAtomFamily,
+  homeCardsVisibilityAtom,
   type RecentFile,
   recentFilesAtom,
   tabFamily,
@@ -25,6 +26,7 @@ import {
 import type { Tab } from "@/utils/tabs";
 import { createTab } from "@/utils/tabs";
 import { unwrap } from "@/utils/unwrap";
+import { MobilePageHeader } from "../common/MobilePageHeader";
 import CreateRepertoireModal from "./CreateRepertoireModal";
 import ImportModal from "./ImportModal";
 import classes from "./NewTabHome.module.css";
@@ -115,6 +117,7 @@ export default function NewTabHome({ id }: { id: string }) {
   const setActiveTab = useSetAtom(activeTabAtom);
 
   const [recentFiles, setRecentFiles] = useAtom(recentFilesAtom);
+  const homeVisibility = useAtomValue(homeCardsVisibilityAtom);
   const store = useStore();
   const navigate = useNavigate();
 
@@ -179,39 +182,43 @@ export default function NewTabHome({ id }: { id: string }) {
     [setTabs, setActiveTab, store, navigate],
   );
 
+  const layoutMode = useMobileLayout();
+  const isMobile = layoutMode !== "desktop";
+
   const cards = [
     {
-      icon: <IconChess size={60} />,
+      key: "play" as const,
+      icon: <IconChess size={isMobile ? 40 : 60} />,
       title: t("Home.Card.PlayChess.Title"),
       description: t("Home.Card.PlayChess.Desc"),
       label: t("Home.Card.PlayChess.Button"),
       onClick: () => {
-        setTabs((prev: Tab[]) => {
-          const tab = prev.find((t) => t.value === id);
-          if (!tab) return prev;
-          tab.name = t("Home.NewGame");
-          tab.type = "play";
-          return [...prev];
-        });
+        setTabs((prev: Tab[]) =>
+          prev.map((tab) =>
+            tab.value === id ? { ...tab, name: t("Home.NewGame"), type: "play" } : tab,
+          ),
+        );
       },
     },
     {
-      icon: <Chessboard size={60} />,
+      key: "analysis" as const,
+      icon: <Chessboard size={isMobile ? 40 : 60} />,
       title: t("Home.Card.AnalysisBoard.Title"),
       description: t("Home.Card.AnalysisBoard.Desc"),
       label: t("Home.Card.AnalysisBoard.Button"),
       onClick: () => {
-        setTabs((prev: Tab[]) => {
-          const tab = prev.find((t) => t.value === id);
-          if (!tab) return prev;
-          tab.name = t("Home.Card.AnalysisBoard.Title");
-          tab.type = "analysis";
-          return [...prev];
-        });
+        setTabs((prev: Tab[]) =>
+          prev.map((tab) =>
+            tab.value === id
+              ? { ...tab, name: t("Home.Card.AnalysisBoard.Title"), type: "analysis" }
+              : tab,
+          ),
+        );
       },
     },
     {
-      icon: <IconTargetArrow size={60} />,
+      key: "repertoire" as const,
+      icon: <IconTargetArrow size={isMobile ? 40 : 60} />,
       title: t("Home.Card.NewRepertoire.Title"),
       description: t("Home.Card.NewRepertoire.Desc"),
       label: t("Home.Card.NewRepertoire.Button"),
@@ -220,7 +227,8 @@ export default function NewTabHome({ id }: { id: string }) {
       },
     },
     {
-      icon: <IconFileImport size={60} />,
+      key: "import" as const,
+      icon: <IconFileImport size={isMobile ? 40 : 60} />,
       title: t("Home.Card.ImportGame.Title"),
       description: t("Home.Card.ImportGame.Desc"),
       label: t("Home.Card.ImportGame.Button"),
@@ -229,51 +237,63 @@ export default function NewTabHome({ id }: { id: string }) {
       },
     },
     {
-      icon: <IconSparkles size={60} color="#81B64C" />,
-      title: t("Home.Card.Coach.Title", { defaultValue: "Allenamento con Coach" }),
+      key: "coach" as const,
+      icon: <IconSparkles size={isMobile ? 40 : 60} color="#81B64C" />,
+      title: t("Home.Card.Coach.Title", { defaultValue: "Coach Training" }),
       description: t("Home.Card.Coach.Desc", {
         defaultValue:
-          "Affronta bot con stile e forza calibrati, guidato dai commenti e consigli in tempo reale del coach.",
+          "Play against styled bots with calibrated strength, guided by real-time coach advice.",
       }),
-      label: t("Home.Card.Coach.Button", { defaultValue: "Gioca con Coach" }),
+      label: t("Home.Card.Coach.Button", { defaultValue: "Play with Coach" }),
       onClick: () => {
-        setTabs((prev) => {
-          const tab = prev.find((t) => t.value === id);
-          if (!tab) return prev;
-          tab.name = t("Home.CoachMode", { defaultValue: "Allenamento con Coach" });
-          tab.type = "coach";
-          return [...prev];
-        });
+        setTabs((prev) =>
+          prev.map((tab) =>
+            tab.value === id
+              ? {
+                  ...tab,
+                  name: t("Home.CoachMode", { defaultValue: "Coach Training" }),
+                  type: "coach",
+                }
+              : tab,
+          ),
+        );
       },
     },
     {
-      icon: <IconPuzzle size={60} />,
+      key: "puzzles" as const,
+      icon: <IconPuzzle size={isMobile ? 40 : 60} />,
       title: t("Home.Card.Puzzle.Title"),
       description: t("Home.Card.Puzzle.Desc"),
       label: t("Home.Card.Puzzle.Button"),
       onClick: () => {
-        setTabs((prev) => {
-          const tab = prev.find((t) => t.value === id);
-          if (!tab) return prev;
-          tab.name = t("Home.PuzzleTraining");
-          tab.type = "puzzles";
-          return [...prev];
-        });
+        setTabs((prev) =>
+          prev.map((tab) =>
+            tab.value === id
+              ? { ...tab, name: t("Home.PuzzleTraining"), type: "puzzles" }
+              : tab,
+          ),
+        );
       },
     },
   ];
-
-  const layoutMode = useMobileLayout();
-  const isMobile = layoutMode !== "desktop";
+  const visibleCards = cards.filter((card) => homeVisibility[card.key] !== false);
 
   return (
     <Box
       style={
         isMobile
-          ? { height: "100%", overflowY: "auto", padding: "8px 12px 16px" }
+          ? { height: "100%", display: "flex", flexDirection: "column", overflow: "hidden" }
           : undefined
       }
     >
+      {isMobile && <MobilePageHeader title="En Croissant" />}
+      <Box
+        style={
+          isMobile
+            ? { flex: 1, minHeight: 0, overflowY: "auto", padding: "8px 12px 16px" }
+            : undefined
+        }
+      >
       <ImportModal
         openModal={openModal}
         setOpenModal={setOpenModal}
@@ -281,56 +301,77 @@ export default function NewTabHome({ id }: { id: string }) {
         setActiveTab={setActiveTab}
       />
       <CreateRepertoireModal opened={openRepertoireModal} setOpened={setOpenRepertoireModal} />
-      <Stack gap="lg" pt="sm">
-        <SimpleGrid
-          cols={
-            layoutMode === "portrait"
-              ? 1
-              : layoutMode === "landscape"
-                ? 2
-                : { base: 1, sm: 2, lg: 5 }
-          }
-        >
-          {cards.map((card) => (
-            <Card shadow="sm" p="lg" radius="md" withBorder key={card.title}>
-              <Stack align="center" h="100%" justify="space-between">
-                {card.icon}
+      <Stack gap={isMobile ? "sm" : "lg"} pt={isMobile ? 4 : "sm"}>
+        {visibleCards.length > 0 && (
+          <SimpleGrid
+            cols={
+              layoutMode === "portrait"
+                ? 1
+                : layoutMode === "landscape"
+                  ? 2
+                  : { base: 1, sm: 2, lg: 5 }
+            }
+            spacing={isMobile ? "sm" : "md"}
+          >
+            {visibleCards.map((card) => (
+              <Card
+                shadow="sm"
+                p={isMobile ? "md" : "lg"}
+                radius="md"
+                withBorder
+                key={card.title}
+              >
+                <Stack align="center" h="100%" justify="space-between" gap={isMobile ? "xs" : "sm"}>
+                  {card.icon}
 
-                <Box style={{ textAlign: "center" }}>
-                  <Text fw={500}>{card.title}</Text>
-                  <Text size="sm" c="dimmed">
-                    {card.description}
-                  </Text>
-                </Box>
+                  <Box style={{ textAlign: "center" }}>
+                    <Text fw={600} size={isMobile ? "md" : undefined}>
+                      {card.title}
+                    </Text>
+                    <Text size="sm" c="dimmed">
+                      {card.description}
+                    </Text>
+                  </Box>
 
-                <Button variant="light" fullWidth mt="md" radius="md" onClick={card.onClick}>
-                  {card.label}
-                </Button>
+                  <Button
+                    variant="light"
+                    fullWidth
+                    mt={isMobile ? "xs" : "md"}
+                    h={isMobile ? 40 : undefined}
+                    radius="md"
+                    onClick={card.onClick}
+                  >
+                    {card.label}
+                  </Button>
+                </Stack>
+              </Card>
+            ))}
+          </SimpleGrid>
+        )}
+
+        {homeVisibility.recentFiles !== false && (
+          <Card shadow="sm" p="md" radius="md" withBorder>
+            <Text fw={600} size="lg" mb="xs">
+              {t("Home.RecentFiles.Title")}
+            </Text>
+            {recentFiles.length === 0 ? (
+              <Stack align="center" justify="center" h={isMobile ? 120 : 200} gap="xs">
+                <IconClock size={40} style={{ opacity: 0.3 }} />
+                <Text c="dimmed">{t("Home.RecentFiles.NoRecentFiles")}</Text>
               </Stack>
-            </Card>
-          ))}
-        </SimpleGrid>
-
-        <Card shadow="sm" p="md" radius="md" withBorder>
-          <Text fw={600} size="lg" mb="xs">
-            {t("Home.RecentFiles.Title")}
-          </Text>
-          {recentFiles.length === 0 ? (
-            <Stack align="center" justify="center" h={200} gap="xs">
-              <IconClock size={48} style={{ opacity: 0.3 }} />
-              <Text c="dimmed">{t("Home.RecentFiles.NoRecentFiles")}</Text>
-            </Stack>
-          ) : (
-            <ScrollArea.Autosize mah={300}>
-              <Stack gap={2}>
-                {recentFiles.map((file) => (
-                  <RecentFileRow key={file.path} file={file} onOpen={openRecentFile} />
-                ))}
-              </Stack>
-            </ScrollArea.Autosize>
-          )}
-        </Card>
+            ) : (
+              <ScrollArea.Autosize mah={300}>
+                <Stack gap={4}>
+                  {recentFiles.map((file) => (
+                    <RecentFileRow key={file.path} file={file} onOpen={openRecentFile} />
+                  ))}
+                </Stack>
+              </ScrollArea.Autosize>
+            )}
+          </Card>
+        )}
       </Stack>
+      </Box>
     </Box>
   );
 }

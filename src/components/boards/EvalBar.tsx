@@ -139,7 +139,7 @@ function EvalBar({ score, orientation }: { score: Score | null; orientation: Col
           e.preventDefault();
         }}
         style={{
-          width: 25,
+          width: "100%",
           height: "100%",
           borderRadius: "var(--mantine-radius-xs)",
           overflow: "hidden",

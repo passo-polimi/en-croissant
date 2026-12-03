@@ -102,14 +102,19 @@ pub fn create_duckdb_pool(
     let config = Config::default()
         .allow_unsigned_extensions()?
         .access_mode(AccessMode::ReadWrite)?;
+    #[cfg(target_os = "android")]
+    let config = config
+        .with("memory_limit", "256MB")?
+        .with("threads", "2")?;
     let manager = DuckdbConnectionManager::file_with_flags(path, config)?;
     #[cfg(target_os = "android")]
     aix_udf::register_aix_udfs_on_manager(&manager)?;
-    let pool = Pool::builder()
-        .connection_customizer(Box::new(DuckdbConnectionCustomizer {
-            extension_path: extension_path.to_path_buf(),
-        }))
-        .build(manager)?;
+    let builder = Pool::builder().connection_customizer(Box::new(DuckdbConnectionCustomizer {
+        extension_path: extension_path.to_path_buf(),
+    }));
+    #[cfg(target_os = "android")]
+    let builder = builder.max_size(2);
+    let pool = builder.build(manager)?;
     Ok(pool)
 }
 
@@ -243,6 +248,7 @@ impl Drop for DatabaseCacheInvalidation<'_> {
     }
 }
 
+#[cfg(not(target_os = "android"))]
 pub fn load_aixchess_extension(
     connection: &Connection,
     extension_path: &Path,
@@ -296,15 +302,21 @@ pub async fn convert_pgn(
     let mut next_progress_emit = 10_000u32;
 
     for file_path in files {
-        let file = File::open(&file_path)?;
-        let uncompressed: Box<dyn std::io::Read> =
-            if file_path.extension().and_then(|s| s.to_str()) == Some("bz2") {
-                Box::new(bzip2::read::MultiBzDecoder::new(file))
-            } else if file_path.extension().and_then(|s| s.to_str()) == Some("zst") {
-                Box::new(zstd::Decoder::new(file)?)
-            } else {
-                Box::new(file)
-            };
+        use std::io::BufRead;
+        let file = crate::fs::open_readable_file(&app, &file_path)?;
+        let mut buffered = std::io::BufReader::new(file);
+        let magic = buffered.fill_buf().unwrap_or(&[]).to_vec();
+        let is_bz2 = file_path.extension().and_then(|s| s.to_str()) == Some("bz2")
+            || magic.starts_with(b"BZh");
+        let is_zst = file_path.extension().and_then(|s| s.to_str()) == Some("zst")
+            || magic.starts_with(&[0x28, 0xB5, 0x2F, 0xFD]);
+        let uncompressed: Box<dyn std::io::Read> = if is_bz2 {
+            Box::new(bzip2::read::MultiBzDecoder::new(buffered))
+        } else if is_zst {
+            Box::new(zstd::Decoder::new(buffered)?)
+        } else {
+            Box::new(buffered)
+        };
 
         let current_file_name = file_path
             .file_name()
@@ -1419,16 +1431,13 @@ fn export_game(row: &duckdb::Row) -> duckdb::Result<String> {
 pub async fn export_to_pgn(
     file: PathBuf,
     dest_file: PathBuf,
+    app: tauri::AppHandle,
     state: tauri::State<'_, AppState>,
 ) -> Result<(), Error> {
     let db_pool = get_duckdb_pool(&state, &file)?;
     let db = db_pool.get()?;
 
-    let output_file = OpenOptions::new()
-        .create(true)
-        .write(true)
-        .truncate(true)
-        .open(dest_file)?;
+    let output_file = crate::fs::open_writable_file(&app, &dest_file, true)?;
 
     let mut writer = BufWriter::new(output_file);
     let mut statement = db.prepare(

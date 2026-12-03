@@ -12,6 +12,7 @@ import { useAtom } from "jotai";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { is3dAtom, pieceSetAtom } from "@/state/atoms";
+import { useMobileLayout } from "@/hooks/useMobileLayout";
 import PieceComponent from "../common/Piece";
 
 type Item = {
@@ -68,12 +69,12 @@ const pieceSets3d = [
   { label: "Wood", value: "Wood" },
 ];
 
-function DisplayPieces() {
+function DisplayPieces({ compact = false }: { compact?: boolean }) {
   const pieces = ["rook", "knight", "bishop", "queen", "king", "pawn"] as const;
   return (
-    <Flex gap="xs">
+    <Flex gap={compact ? 6 : "xs"}>
       {pieces.map((role, index) => (
-        <Box key={index} h="2.5rem" w="2.5rem">
+        <Box key={index} h={compact ? "2rem" : "2.5rem"} w={compact ? "2rem" : "2.5rem"}>
           <PieceComponent piece={{ color: "white", role }} />
         </Box>
       ))}
@@ -83,6 +84,7 @@ function DisplayPieces() {
 
 export default function PiecesSelect() {
   const { t } = useTranslation();
+  const isMobile = useMobileLayout() !== "desktop";
   const combobox = useCombobox({
     onDropdownClose: () => combobox.resetSelectedOption(),
   });
@@ -114,9 +116,9 @@ export default function PiecesSelect() {
   }, [is3d, selected, pieceSet, pieceSets, setPieceSet]);
 
   return (
-    <div>
-      <Flex justify="space-between" align="center" gap="md">
-        <DisplayPieces />
+    <div style={isMobile ? { width: "100%" } : undefined}>
+      <Flex justify="space-between" align="center" gap="sm" wrap={isMobile ? "wrap" : "nowrap"}>
+        <DisplayPieces compact={isMobile} />
         <Combobox
           store={combobox}
           withinPortal={false}
@@ -132,7 +134,7 @@ export default function PiecesSelect() {
               pointer
               onClick={() => combobox.toggleDropdown()}
               multiline
-              w="10rem"
+              w={isMobile ? "100%" : "10rem"}
             >
               {selected ? (
                 <Text fz="sm" fw={500}>

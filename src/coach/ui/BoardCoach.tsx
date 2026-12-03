@@ -14,13 +14,17 @@ import {
   Paper,
   Portal,
   Stack,
+  Tabs,
   Text,
 } from "@mantine/core";
 import {
   IconAlertTriangle,
   IconArrowBack,
   IconCheck,
+  IconInfoCircle,
+  IconListNumbers,
   IconRotateClockwise,
+  IconSparkles,
 } from "@tabler/icons-react";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useStore } from "zustand";
@@ -73,6 +77,8 @@ import { defaultCommentaryEngine } from "../commentary/engine";
 import { coachTTS } from "../commentary/tts";
 import { TreeStateContext } from "@/components/common/TreeStateContext";
 import Board from "@/components/boards/Board";
+import BoardControls from "@/components/boards/BoardControls";
+import { MobileBoardTabsShell } from "@/components/boards/MobileBoardTabsShell";
 import GameNotation from "@/components/common/GameNotation";
 import MoveControls from "@/components/common/MoveControls";
 import { getPGN, getOpening } from "@/utils/chess";
@@ -122,11 +128,10 @@ export const BoardCoach: React.FC<BoardCoachProps> = ({ tabId }) => {
     setShowComments(true);
   }, [setEvalOpen, setShowComments]);
 
-  // Local engines available
+  // Local engines available (include Maia/Lc0 even when unloaded from Analysis)
   const localEngines = useMemo(() => {
     return (engines ?? []).filter(
-      (e): e is Extract<typeof e, { type: "local" }> =>
-        e.type === "local" && (e.loaded ?? true)
+      (e): e is Extract<typeof e, { type: "local" }> => e.type === "local"
     );
   }, [engines]);
 
@@ -1086,6 +1091,93 @@ export const BoardCoach: React.FC<BoardCoachProps> = ({ tabId }) => {
       ? userColor
       : "none";
 
+  const isMobileCoach = layoutMode !== "desktop";
+  const [mobileTab, setMobileTab] = useState<string>("coach");
+
+  const blunderAlertNode = pendingBlunder && (
+    <Alert
+      icon={<IconAlertTriangle size={18} />}
+      title={`Avviso di ${activeCoach.displayName} (Blunder Guard)`}
+      color="red"
+      variant="filled"
+      p="xs"
+    >
+      <Text size="sm" mb="xs">
+        {pendingBlunder.explanation.message.it}
+      </Text>
+      <Group gap="xs" grow={isMobileCoach}>
+        <Button
+          size="xs"
+          h={isMobileCoach ? 36 : undefined}
+          variant="white"
+          color="red"
+          leftSection={<IconArrowBack size={14} />}
+          onClick={() => {
+            const beforePath = pendingBlunder.path.slice(0, -1);
+            handleRollbackToPath(beforePath);
+          }}
+        >
+          Rigioca la Mossa
+        </Button>
+        <Button
+          size="xs"
+          h={isMobileCoach ? 36 : undefined}
+          variant="outline"
+          color="white"
+          leftSection={<IconCheck size={14} />}
+          onClick={() => {
+            setPendingBlunder(null);
+            speakMessage("Va bene, vediamo dove ci porta questa linea!");
+            setCoachMood("surprised");
+          }}
+        >
+          Conferma e Gioca
+        </Button>
+      </Group>
+    </Alert>
+  );
+
+  const coachPanelNode = (
+    <CoachPanel
+      coach={activeCoach}
+      currentMessage={coachMessage}
+      mood={coachMood}
+      isThinking={isBotTurn || isEvaluatingMove || isAnalyzing}
+      openingName={openingName}
+      lastClassification={activeReviewEntry?.classification ?? null}
+      canShowWhy={canShowWhy}
+      canShowThreat={isUserTurn && !isViewingHistory && !!analystEnginePath && !pos.isCheck()}
+      isViewingHistory={isViewingHistory}
+      viewedMoveNumber={Math.ceil(currentNode.halfMoves / 2)}
+      hintLevel={hintLevel}
+      ttsEnabled={ttsEnabled}
+      showAllBadges={showAllBadges}
+      canTakeback={
+        assistanceLevel !== "challenge" &&
+        (mainline.uciMoves.length > 0 || isViewingHistory)
+      }
+      canHint={
+        assistanceLevel !== "challenge" &&
+        isUserTurn &&
+        !isViewingHistory &&
+        !!analysis?.topMoveUci
+      }
+      isGameOver={!!gameOverResult}
+      onTakeback={handleTakeback}
+      onRollbackToViewed={handleRollbackToViewed}
+      onJumpToLatest={() => goToEnd()}
+      onRequestHint={handleRequestHint}
+      onShowWhy={handleShowWhy}
+      onShowThreat={handleShowThreat}
+      onResign={handleResign}
+      onToggleTts={() => setTtsEnabled(!ttsEnabled)}
+      onToggleShowAllBadges={() => setShowAllBadges(!showAllBadges)}
+      engineWarningDismissed={!!noticeReason && noticeDismissed}
+      onReopenEngineWarning={() => setForceOpenNotice(true)}
+      embedded={isMobileCoach}
+    />
+  );
+
   return (
     <>
       <EngineNoticeOverlay
@@ -1099,45 +1191,7 @@ export const BoardCoach: React.FC<BoardCoachProps> = ({ tabId }) => {
       {/* Left Tile: Chessboard + EvalBar + Annotation Badges (NO spoiler arrows) */}
       <Portal target="#left" style={{ height: "100%", position: "relative" }}>
         <Stack gap="xs" h="100%">
-          {pendingBlunder && (
-            <Alert
-              icon={<IconAlertTriangle size={18} />}
-              title={`Avviso di ${activeCoach.displayName} (Blunder Guard)`}
-              color="red"
-              variant="filled"
-            >
-              <Text size="sm" mb="xs">
-                {pendingBlunder.explanation.message.it}
-              </Text>
-              <Group gap="xs">
-                <Button
-                  size="xs"
-                  variant="white"
-                  color="red"
-                  leftSection={<IconArrowBack size={14} />}
-                  onClick={() => {
-                    const beforePath = pendingBlunder.path.slice(0, -1);
-                    handleRollbackToPath(beforePath);
-                  }}
-                >
-                  Rigioca la Mossa
-                </Button>
-                <Button
-                  size="xs"
-                  variant="outline"
-                  color="white"
-                  leftSection={<IconCheck size={14} />}
-                  onClick={() => {
-                    setPendingBlunder(null);
-                    speakMessage("Va bene, vediamo dove ci porta questa linea!");
-                    setCoachMood("surprised");
-                  }}
-                >
-                  Conferma e Gioca
-                </Button>
-              </Group>
-            </Alert>
-          )}
+          {!isMobileCoach && blunderAlertNode}
 
           <Box flex={1} style={{ minHeight: 0 }}>
             <Board
@@ -1152,71 +1206,122 @@ export const BoardCoach: React.FC<BoardCoachProps> = ({ tabId }) => {
         </Stack>
       </Portal>
 
-      {/* Top Right Tile: Coach Panel */}
-      <Portal target="#topRight" style={{ height: "100%", overflow: "hidden" }}>
-        <CoachPanel
-          coach={activeCoach}
-          currentMessage={coachMessage}
-          mood={coachMood}
-          isThinking={isBotTurn || isEvaluatingMove || isAnalyzing}
-          openingName={openingName}
-          lastClassification={activeReviewEntry?.classification ?? null}
-          canShowWhy={canShowWhy}
-          canShowThreat={isUserTurn && !isViewingHistory && !!analystEnginePath && !pos.isCheck()}
-          isViewingHistory={isViewingHistory}
-          viewedMoveNumber={Math.ceil(currentNode.halfMoves / 2)}
-          hintLevel={hintLevel}
-          ttsEnabled={ttsEnabled}
-          showAllBadges={showAllBadges}
-          canTakeback={
-            assistanceLevel !== "challenge" &&
-            (mainline.uciMoves.length > 0 || isViewingHistory)
-          }
-          canHint={
-            assistanceLevel !== "challenge" &&
-            isUserTurn &&
-            !isViewingHistory &&
-            !!analysis?.topMoveUci
-          }
-          isGameOver={!!gameOverResult}
-          onTakeback={handleTakeback}
-          onRollbackToViewed={handleRollbackToViewed}
-          onJumpToLatest={() => goToEnd()}
-          onRequestHint={handleRequestHint}
-          onShowWhy={handleShowWhy}
-          onShowThreat={handleShowThreat}
-          onResign={handleResign}
-          onToggleTts={() => setTtsEnabled(!ttsEnabled)}
-          onToggleShowAllBadges={() => setShowAllBadges(!showAllBadges)}
-          engineWarningDismissed={!!noticeReason && noticeDismissed}
-          onReopenEngineWarning={() => setForceOpenNotice(true)}
-        />
-      </Portal>
+      {isMobileCoach ? (
+        <Portal target="#topRight" style={{ height: "100%" }}>
+          <MobileBoardTabsShell
+            value={mobileTab}
+            onChange={setMobileTab}
+            tabs={[
+              {
+                value: "coach",
+                label: "Coach",
+                icon: <IconSparkles size="1.2rem" />,
+              },
+              {
+                value: "info",
+                label: "Info",
+                icon: <IconInfoCircle size="1.2rem" />,
+              },
+              {
+                value: "moves",
+                label: "Moves",
+                icon: <IconListNumbers size="1.2rem" />,
+              },
+            ]}
+          >
+            <Tabs.Panel
+              value="coach"
+              flex={1}
+              p="xs"
+              style={{ minHeight: 0, display: "flex", flexDirection: "column", overflow: "hidden", gap: 6 }}
+            >
+              {blunderAlertNode}
+              <Box style={{ flex: 1, minHeight: 0, overflow: "hidden" }}>
+                {coachPanelNode}
+              </Box>
+            </Tabs.Panel>
+            <Tabs.Panel
+              value="info"
+              flex={1}
+              p="xs"
+              style={{ minHeight: 0, overflowY: "auto" }}
+            >
+              <Stack gap="sm">
+                <BoardControls
+                  editingMode={false}
+                  toggleEditingMode={() => {}}
+                  dirty={false}
+                  allowEditing={false}
+                  disableVariations
+                  layout="horizontal"
+                />
+                <Paper withBorder p="sm" radius="md">
+                  <Stack gap="xs">
+                    <Text fw={700} size="sm">
+                      {activeCoach.displayName} (ELO {elo})
+                    </Text>
+                    <Text size="xs" c="dimmed">
+                      {activeCoach.tagline}
+                    </Text>
+                    <Button
+                      fullWidth
+                      size="sm"
+                      h={40}
+                      leftSection={<IconRotateClockwise size={16} />}
+                      onClick={() => setSetupOpened(true)}
+                    >
+                      Nuova Partita
+                    </Button>
+                  </Stack>
+                </Paper>
+              </Stack>
+            </Tabs.Panel>
+            <Tabs.Panel
+              value="moves"
+              flex={1}
+              p="xs"
+              style={{ minHeight: 0, overflow: "hidden", display: "flex", flexDirection: "column" }}
+            >
+              <Stack h="100%" gap="xs">
+                <GameNotation topBar />
+                <MoveControls readOnly />
+              </Stack>
+            </Tabs.Panel>
+          </MobileBoardTabsShell>
+        </Portal>
+      ) : (
+        <>
+          {/* Top Right Tile: Coach Panel */}
+          <Portal target="#topRight" style={{ height: "100%", overflow: "hidden" }}>
+            {coachPanelNode}
+          </Portal>
 
-      {/* Bottom Right Tile: Interactive Move Notation + Navigation Controls */}
-      <Portal target="#bottomRight" style={{ height: "100%", overflow: "hidden" }}>
-        <Paper withBorder p="sm" h="100%" radius="md">
-          <Stack gap="xs" h="100%">
-            <Group justify="space-between" align="center">
-              <Text fw={700} size="sm">
-                Mosse & Storico
-              </Text>
-              <Button
-                variant="subtle"
-                size="xs"
-                leftSection={<IconRotateClockwise size={14} />}
-                onClick={() => setSetupOpened(true)}
-              >
-                Nuova Partita
-              </Button>
-            </Group>
-            <MoveControls readOnly />
-            <Box flex={1} style={{ minHeight: 0 }}>
-              <GameNotation />
-            </Box>
-          </Stack>
-        </Paper>
-      </Portal>
+          {/* Bottom Right Tile: Interactive Move Notation + Navigation Controls */}
+          <Portal target="#bottomRight" style={{ height: "100%", overflow: "hidden" }}>
+            <Paper withBorder p="sm" h="100%" radius="md">
+              <Stack gap="xs" h="100%">
+                <Group justify="space-between" align="center">
+                  <Text fw={700} size="sm">
+                    Mosse & Storico
+                  </Text>
+                  <Button
+                    variant="subtle"
+                    size="xs"
+                    leftSection={<IconRotateClockwise size={14} />}
+                    onClick={() => setSetupOpened(true)}
+                  >
+                    Nuova Partita
+                  </Button>
+                </Group>
+                <MoveControls readOnly />
+                <Box flex={1} style={{ minHeight: 0 }}>
+                  <GameNotation />
+                </Box>
+              </Stack>
+            </Paper>
+          </Portal>
+        </>
+      )}
 
       {/* Setup Modal */}
       <CoachSetupDialog

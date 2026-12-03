@@ -3,7 +3,7 @@ use candle_nn::{
     conv2d, layer_norm, linear, Conv2d, Conv2dConfig, LayerNorm, Linear, Module, VarBuilder,
 };
 use image::{ImageReader, Limits, RgbImage};
-use std::{path::Path, sync::Mutex};
+use std::{io::BufReader, path::Path, sync::Mutex};
 #[allow(unused_imports)]
 use tauri::Manager;
 
@@ -28,7 +28,8 @@ pub async fn recognize_chess_image(app: tauri::AppHandle, path: String) -> Resul
             tauri::path::BaseDirectory::Resource,
         )
         .map_err(|e| e.to_string())?;
-    tokio::task::spawn_blocking(move || recognize(&path, &model))
+    let app_for_task = app.clone();
+    tokio::task::spawn_blocking(move || recognize(&app_for_task, &path, &model))
         .await
         .map_err(|e| format!("Image recognition task failed: {e}"))?
 }
@@ -37,11 +38,11 @@ const SIZE: usize = 644;
 const SYMBOLS: &[u8; 13] = b".PNBRQKpnbrqk";
 static MODEL: Mutex<Option<ChessQLite>> = Mutex::new(None);
 
-pub fn recognize(path: &str, weights: &Path) -> Result<String, String> {
+pub fn recognize(app: &tauri::AppHandle, path: &str, weights: &Path) -> Result<String, String> {
     let mut guard = MODEL
         .lock()
         .map_err(|_| "Image recognizer is unavailable".to_string())?;
-    let input = preprocess(path)?;
+    let input = preprocess(app, path)?;
     if guard.is_none() {
         *guard = Some(
             ChessQLite::load(weights)
@@ -55,9 +56,10 @@ pub fn recognize(path: &str, weights: &Path) -> Result<String, String> {
     placement(&logits)
 }
 
-fn preprocess(path: &str) -> Result<Vec<f32>, String> {
-    let mut reader = ImageReader::open(path)
-        .map_err(|e| format!("Could not open image: {e}"))?
+fn preprocess(app: &tauri::AppHandle, path: &str) -> Result<Vec<f32>, String> {
+    let file = crate::fs::open_readable_file(app, Path::new(path))
+        .map_err(|e| format!("Could not open image: {e}"))?;
+    let mut reader = ImageReader::new(BufReader::new(file))
         .with_guessed_format()
         .map_err(|e| format!("Could not read image: {e}"))?;
     let mut limits = Limits::default();

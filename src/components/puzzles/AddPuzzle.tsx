@@ -1,10 +1,13 @@
 import { Alert, Box, Divider, Group, Modal, Paper, ScrollArea, Stack, Text } from "@mantine/core";
+import { notifications } from "@mantine/notifications";
 import { IconAlertCircle } from "@tabler/icons-react";
+import { unwrap } from "@/utils/unwrap";
 import { resolve } from "@tauri-apps/api/path";
 import { type Dispatch, type SetStateAction, useState } from "react";
 import { useTranslation } from "react-i18next";
 import useSWRImmutable from "swr/immutable";
 import { commands, type PuzzleDatabaseInfo } from "@/bindings";
+import { useMobileLayout } from "@/hooks/useMobileLayout";
 import { getDefaultPuzzleDatabases } from "@/utils/db";
 import { getPuzzlesDir } from "@/utils/directories";
 import { formatBytes, formatNumber } from "@/utils/format";
@@ -23,14 +26,20 @@ function AddPuzzle({
   setPuzzleDbs: Dispatch<SetStateAction<PuzzleDatabaseInfo[]>>;
 }) {
   const { t } = useTranslation();
+  const isMobile = useMobileLayout() !== "desktop";
   const { data: dbs, error } = useSWRImmutable(
     "default_puzzle_databases",
     getDefaultPuzzleDatabases,
   );
 
   return (
-    <Modal opened={opened} onClose={() => setOpened(false)} title={t("Databases.Add.Title")}>
-      <ScrollArea.Autosize mah={500} offsetScrollbars>
+    <Modal
+      opened={opened}
+      onClose={() => setOpened(false)}
+      title={t("Databases.Add.Title")}
+      fullScreen={isMobile}
+    >
+      <ScrollArea.Autosize mah={isMobile ? "calc(100dvh - 100px)" : 500} offsetScrollbars>
         <Stack>
           {dbs?.map((db, i) => (
             <PuzzleDbCard
@@ -70,10 +79,17 @@ function PuzzleDbCard({
 
   async function downloadDatabase(id: number, url: string, name: string) {
     setInProgress(true);
-    const puzzlesDir = await getPuzzlesDir();
-    const path = await resolve(puzzlesDir, `${name}.duckdb`);
-    await commands.downloadFile(`puzzle_db_${id}`, url, path, null, null, null);
-    setPuzzleDbs(await getPuzzleDatabases());
+    try {
+      const puzzlesDir = await getPuzzlesDir();
+      const path = await resolve(puzzlesDir, `${name}.duckdb`);
+      unwrap(await commands.downloadFile(`puzzle_db_${id}`, url, path, null, null, null));
+      setPuzzleDbs(await getPuzzleDatabases());
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      notifications.show({ title: t("Common.Error"), message, color: "red" });
+    } finally {
+      setInProgress(false);
+    }
   }
 
   return (

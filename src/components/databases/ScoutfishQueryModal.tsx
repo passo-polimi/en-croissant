@@ -15,6 +15,7 @@ import {
 } from "@mantine/core";
 import { IconPlus, IconSearch, IconTrash } from "@tabler/icons-react";
 import { useState } from "react";
+import { useMobileLayout } from "@/hooks/useMobileLayout";
 import { ConditionCard } from "./ConditionCard";
 import {
   type QueryMode,
@@ -85,6 +86,8 @@ export function ScoutfishQueryModal({ opened, onClose, onApply }: ScoutfishQuery
     onClose();
   };
 
+  const isMobile = useMobileLayout() !== "desktop";
+
   return (
     <Modal
       opened={opened}
@@ -97,14 +100,15 @@ export function ScoutfishQueryModal({ opened, onClose, onApply }: ScoutfishQuery
           </Text>
         </Group>
       }
-      size="80%"
-      centered
+      fullScreen={isMobile}
+      size={isMobile ? undefined : "80%"}
+      centered={!isMobile}
       transitionProps={{ transition: "fade" }}
       styles={{
         content: {
           display: "flex",
           flexDirection: "column",
-          maxHeight: "90vh",
+          maxHeight: isMobile ? "100dvh" : "90vh",
         },
         body: {
           display: "flex",

@@ -1,5 +1,6 @@
 import { appDataDir, documentDir, homeDir, resolve } from "@tauri-apps/api/path";
 import { exists, mkdir } from "@tauri-apps/plugin-fs";
+import { isAndroidPlatform } from "./androidEngines";
 
 function getStoredDirectory(key: string): string | null {
     const stored = localStorage.getItem(key);
@@ -35,10 +36,18 @@ export async function getDocumentDir(): Promise<string> {
         return ensureDirectory(customDir);
     }
 
+    if (isAndroidPlatform()) {
+        return ensureDirectory(await resolve(await appDataDir(), "files"));
+    }
+
     try {
         return ensureDirectory(await resolve(await documentDir(), "EnCroissant"));
     } catch {
-        return ensureDirectory(await resolve(await homeDir(), "EnCroissant"));
+        try {
+            return ensureDirectory(await resolve(await homeDir(), "EnCroissant"));
+        } catch {
+            return ensureDirectory(await resolve(await appDataDir(), "files"));
+        }
     }
 }
 

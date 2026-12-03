@@ -2,6 +2,7 @@ use std::{
     fs::create_dir_all,
     io::{BufReader, BufWriter, Write},
     path::{Path, PathBuf},
+    time::{Duration, Instant},
 };
 
 use log::info;
@@ -32,7 +33,10 @@ pub async fn download_file(
 ) -> Result<(), Error> {
     let finalize = finalize.unwrap_or(true);
     info!("Downloading file from {}", url);
-    let client = Client::new();
+    let client = Client::builder()
+        .connect_timeout(Duration::from_secs(30))
+        .read_timeout(Duration::from_secs(60))
+        .build()?;
 
     let mut req = client.get(&url);
     // add Bearer if token is present
@@ -41,7 +45,13 @@ pub async fn download_file(
         header_map.insert("Authorization", format!("Bearer {token}").parse().unwrap());
         req = req.headers(header_map);
     }
-    let res = req.send().await?;
+    let res = match req.send().await.and_then(|r| r.error_for_status()) {
+        Ok(r) => r,
+        Err(e) => {
+            state.progress_state.remove(&id);
+            return Err(e.into());
+        }
+    };
     let total_size = if let Some(total_size) = total_size {
         Some(total_size as u64)
     } else {
@@ -60,10 +70,14 @@ pub async fn download_file(
         create_dir_all(parent)?;
     }
 
-    {
+    let download_res: Result<(), Error> = async {
         let tmp_file = std::fs::File::create(&tmp_path)?;
         let mut writer = BufWriter::new(tmp_file);
         let mut downloaded: u64 = 0;
+        let mut last_progress: f32 = -1.0;
+        let mut last_emit = Instant::now()
+            .checked_sub(Duration::from_secs(1))
+            .unwrap_or_else(Instant::now);
         let mut stream = res.bytes_stream();
 
         while let Some(item) = stream.next().await {
@@ -71,11 +85,30 @@ pub async fn download_file(
             writer.write_all(&chunk)?;
             downloaded += chunk.len() as u64;
             if let Some(total_size) = total_size {
-                let progress = ((downloaded as f32 / total_size as f32) * 100.0).min(100.0);
-                update_progress(&state.progress_state, &app, id.clone(), progress, false)?;
+                if total_size > 0 {
+                    let progress = ((downloaded as f32 / total_size as f32) * 100.0).min(100.0);
+                    if (progress - last_progress) >= 0.5
+                        || last_emit.elapsed() >= Duration::from_millis(150)
+                        || downloaded >= total_size
+                    {
+                        update_progress(&state.progress_state, &app, id.clone(), progress, false)?;
+                        last_progress = progress;
+                        last_emit = Instant::now();
+                    }
+                }
             }
         }
         writer.flush()?;
+        Ok(())
+    }
+    .await;
+
+    if let Err(e) = download_res {
+        if tmp_path.exists() {
+            let _ = std::fs::remove_file(&tmp_path);
+        }
+        state.progress_state.remove(&id);
+        return Err(e);
     }
 
     info!("Downloaded file to {}", path.display());
@@ -189,8 +222,12 @@ pub async fn set_file_as_executable(_path: String) -> Result<(), Error> {
 
 #[tauri::command]
 #[specta::specta]
-pub async fn file_exists(path: String) -> Result<bool, Error> {
-    Ok(Path::new(&path).exists())
+pub async fn file_exists(path: String, app: tauri::AppHandle) -> Result<bool, Error> {
+    let p = Path::new(&path);
+    if is_content_uri(p) {
+        return Ok(open_readable_file(&app, p).is_ok());
+    }
+    Ok(p.exists())
 }
 
 #[derive(Debug, Type, serde::Serialize)]
@@ -200,12 +237,133 @@ pub struct FileMetadata {
 
 #[tauri::command]
 #[specta::specta]
-pub async fn get_file_metadata(path: String) -> Result<FileMetadata, Error> {
-    let metadata = std::fs::metadata(path)?;
+pub async fn get_file_metadata(path: String, app: tauri::AppHandle) -> Result<FileMetadata, Error> {
+    let p = Path::new(&path);
+    if is_content_uri(p) {
+        let secs = open_readable_file(&app, p)
+            .ok()
+            .and_then(|f| f.metadata().ok())
+            .and_then(|m| m.modified().ok())
+            .and_then(|t| t.duration_since(std::time::SystemTime::UNIX_EPOCH).ok())
+            .map(|d| d.as_secs() as u32)
+            .unwrap_or(0);
+        return Ok(FileMetadata {
+            last_modified: secs,
+        });
+    }
+    let metadata = std::fs::metadata(p)?;
     let last_modified = metadata
         .modified()?
         .duration_since(std::time::SystemTime::UNIX_EPOCH)?;
     Ok(FileMetadata {
         last_modified: last_modified.as_secs() as u32,
     })
+}
+
+pub fn is_content_uri(path: &Path) -> bool {
+    path.to_str().is_some_and(|s| s.starts_with("content://"))
+}
+
+pub fn open_readable_file(app: &tauri::AppHandle, path: &Path) -> Result<std::fs::File, Error> {
+    #[cfg(target_os = "android")]
+    if is_content_uri(path) {
+        use tauri_plugin_android_fs::{AndroidFsExt, FsUri};
+        let uri = FsUri::from_uri(path.to_string_lossy().as_ref());
+        return app
+            .android_fs()
+            .open_file_readable(&uri)
+            .map_err(|e| std::io::Error::other(e.to_string()).into());
+    }
+    #[cfg(not(target_os = "android"))]
+    let _ = app;
+    Ok(std::fs::File::open(path)?)
+}
+
+pub fn open_writable_file(
+    app: &tauri::AppHandle,
+    path: &Path,
+    truncate: bool,
+) -> Result<std::fs::File, Error> {
+    #[cfg(target_os = "android")]
+    if is_content_uri(path) {
+        use tauri_plugin_android_fs::{AndroidFsExt, FileAccessMode, FsUri};
+        let uri = FsUri::from_uri(path.to_string_lossy().as_ref());
+        if truncate {
+            return app
+                .android_fs()
+                .open_file_writable(&uri)
+                .map_err(|e| std::io::Error::other(e.to_string()).into());
+        }
+        return app
+            .android_fs()
+            .open_file_with_fallback(&uri, [FileAccessMode::Write, FileAccessMode::ReadWrite])
+            .map(|(f, _)| f)
+            .map_err(|e| std::io::Error::other(e.to_string()).into());
+    }
+    #[cfg(not(target_os = "android"))]
+    let _ = app;
+    if let Some(parent) = path.parent() {
+        if !parent.as_os_str().is_empty() && !parent.exists() {
+            create_dir_all(parent)?;
+        }
+    }
+    let mut opts = std::fs::OpenOptions::new();
+    opts.create(true).write(true);
+    if truncate {
+        opts.truncate(true);
+    }
+    Ok(opts.open(path)?)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn write_bytes_to_path(
+    path: PathBuf,
+    data: Vec<u8>,
+    app: tauri::AppHandle,
+) -> Result<(), Error> {
+    let mut file = open_writable_file(&app, &path, true)?;
+    file.write_all(&data)?;
+    file.flush()?;
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn write_text_to_path(
+    path: PathBuf,
+    content: String,
+    append: Option<bool>,
+    app: tauri::AppHandle,
+) -> Result<(), Error> {
+    use std::io::{Read, Seek, SeekFrom};
+    if append.unwrap_or(false) {
+        if is_content_uri(&path) {
+            let mut existing = Vec::new();
+            if let Ok(mut r) = open_readable_file(&app, &path) {
+                let _ = r.read_to_end(&mut existing);
+            }
+            existing.extend_from_slice(content.as_bytes());
+            let mut w = open_writable_file(&app, &path, true)?;
+            w.write_all(&existing)?;
+            w.flush()?;
+            return Ok(());
+        }
+        if let Some(parent) = path.parent() {
+            if !parent.as_os_str().is_empty() && !parent.exists() {
+                create_dir_all(parent)?;
+            }
+        }
+        let mut opts = std::fs::OpenOptions::new();
+        opts.create(true).append(true);
+        let mut file = opts.open(&path)?;
+        file.seek(SeekFrom::End(0))?;
+        file.write_all(content.as_bytes())?;
+        file.flush()?;
+        return Ok(());
+    }
+    let mut file = open_writable_file(&app, &path, true)?;
+    file.write_all(content.as_bytes())?;
+    file.flush()?;
+    Ok(())
 }

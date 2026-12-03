@@ -1,13 +1,16 @@
-import { Paper, Portal, Stack, Tabs } from "@mantine/core";
+import { Group, Paper, Portal, Stack, Tabs } from "@mantine/core";
 import { useHotkeys } from "@mantine/hooks";
+import { notifications } from "@mantine/notifications";
+import { commands } from "@/bindings";
 import {
-  IconDatabase,
+  IconChartBar,
+  IconCpu,
   IconFileText,
   IconInfoCircle,
-  IconNotes,
+  IconListNumbers,
   IconTargetArrow,
-  IconZoomCheck,
 } from "@tabler/icons-react";
+import { LandscapeNavDrawer } from "@/components/Sidebar";
 import { useLoaderData } from "@tanstack/react-router";
 import { writeTextFile } from "@tauri-apps/plugin-fs";
 import type { Piece } from "chessops";
@@ -16,6 +19,7 @@ import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useStore } from "zustand";
 import {
+  activeTabAtom,
   allEnabledAtom,
   autoSaveAtom,
   currentAnalysisTabAtom,
@@ -30,22 +34,21 @@ import {
   tabsAtom,
 } from "@/state/atoms";
 import { keyMapAtom } from "@/state/keybinds";
-import { defaultPGN } from "@/utils/chess";
+import { defaultPGN, getMainLine } from "@/utils/chess";
 import { getTabFile, saveToFile } from "@/utils/tabs";
 import DetachedEval from "../common/DetachedEval";
 import GameNotation from "../common/GameNotation";
 import MoveControls from "../common/MoveControls";
 import { TreeStateContext } from "../common/TreeStateContext";
 import AnalysisPanel from "../panels/analysis/AnalysisPanel";
-import AnnotationPanel from "../panels/annotation/AnnotationPanel";
-import DatabasePanel from "../panels/database/DatabasePanel";
+import ReportModal from "../panels/analysis/ReportModal";
+import ReportPanel from "../panels/analysis/ReportPanel";
 import InfoPanel from "../panels/info/InfoPanel";
 import PracticePanel from "../panels/practice/PracticePanel";
 import Board from "./Board";
 import BoardControls from "./BoardControls";
 import EditingCard from "./EditingCard";
 import EvalListener from "./EvalListener";
-import CoachBubble from "../coach/CoachBubble";
 
 function BoardAnalysis() {
   const { t } = useTranslation();
@@ -69,29 +72,44 @@ function BoardAnalysis() {
   const store = useContext(TreeStateContext)!;
 
   const dirty = useStore(store, (s) => s.dirty);
-  const node = useStore(store, (s) => s.currentNode());
 
   const reset = useStore(store, (s) => s.reset);
   const clearShapes = useStore(store, (s) => s.clearShapes);
   const setAnnotation = useStore(store, (s) => s.setAnnotation);
 
   const saveFile = useCallback(async () => {
-    saveToFile({
-      dir: documentDir,
-      setTabs,
-      tab: currentTab,
-      store,
-    });
-  }, [setTabs, currentTab, documentDir, store]);
+    try {
+      await saveToFile({
+        dir: documentDir,
+        setTabs,
+        tab: currentTab,
+        store,
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      notifications.show({ title: t("Common.Error"), message, color: "red" });
+    }
+  }, [setTabs, currentTab, documentDir, store, t]);
   const userSaveFile = useCallback(async () => {
-    saveToFile({
-      dir: documentDir,
-      setTabs,
-      tab: currentTab,
-      store,
-      isUserSave: true,
-    });
-  }, [setTabs, currentTab, documentDir, store]);
+    try {
+      const saved = await saveToFile({
+        dir: documentDir,
+        setTabs,
+        tab: currentTab,
+        store,
+        isUserSave: true,
+      });
+      if (saved) {
+        notifications.show({
+          message: t("Common.Saved", { defaultValue: "PGN saved" }),
+          color: "green",
+        });
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      notifications.show({ title: t("Common.Error"), message, color: "red" });
+    }
+  }, [setTabs, currentTab, documentDir, store, t]);
   useEffect(() => {
     if (hasPersistentOrigin && autoSave && dirty) {
       saveFile();
@@ -117,9 +135,14 @@ function BoardAnalysis() {
       };
     });
     reset();
-    writeTextFile(tabFile.path, `\n\n${defaultPGN()}\n\n`, {
-      append: true,
-    });
+    const appended = `\n\n${defaultPGN()}\n\n`;
+    if (tabFile.path.startsWith("content://")) {
+      void commands.writeTextToPath(tabFile.path, appended, true);
+    } else {
+      writeTextFile(tabFile.path, appended, {
+        append: true,
+      });
+    }
   }, [setCurrentTab, reset, tabFile]);
 
   const [, enable] = useAtom(enableAllAtom);
@@ -129,7 +152,10 @@ function BoardAnalysis() {
 
   const [, setAnalysisTab] = useAtom(currentAnalysisTabAtom);
   const [currentTabSelected, setCurrentTabSelected] = useAtom(currentTabSelectedAtom);
-  const [, setReportModalOpen] = useAtom(currentReportModalOpenAtom);
+  const [reportingMode, setReportModalOpen] = useAtom(currentReportModalOpenAtom);
+  const activeTab = useAtomValue(activeTabAtom);
+  const root = useStore(store, (s) => s.root);
+  const setReportInProgress = useStore(store, (s) => s.setReportInProgress);
   const practiceTabSelected = useAtomValue(currentPracticeTabAtom);
   const isRepertoire = tabFile?.metadata.type === "repertoire";
   const practicing = currentTabSelected === "practice" && practiceTabSelected === "train";
@@ -160,18 +186,16 @@ function BoardAnalysis() {
         isRepertoire && setCurrentTabSelected("practice");
       },
     ],
-    [keyMap.ANALYSIS_TAB.keys, () => setCurrentTabSelected("analysis")],
+    [keyMap.ANALYSIS_TAB.keys, () => setCurrentTabSelected("engines")],
     [
       keyMap.GENERATE_REPORT.keys,
       (e) => {
-        setCurrentTabSelected("analysis");
+        setCurrentTabSelected("report");
         setAnalysisTab("report");
         setReportModalOpen(true);
         e.preventDefault();
       },
     ],
-    [keyMap.DATABASE_TAB.keys, () => setCurrentTabSelected("database")],
-    [keyMap.ANNOTATE_TAB.keys, () => setCurrentTabSelected("annotate")],
     [keyMap.INFO_TAB.keys, () => setCurrentTabSelected("info")],
     [
       keyMap.TOGGLE_ALL_ENGINES.keys,
@@ -183,6 +207,25 @@ function BoardAnalysis() {
   ]);
 
   const isCompact = useAtomValue(isCompactLayoutAtom);
+  const resolvedTab =
+    currentTabSelected === "analysis" ||
+    currentTabSelected === "annotate" ||
+    currentTabSelected === "database" ||
+    (!isCompact && currentTabSelected === "moves")
+      ? isRepertoire
+        ? "practice"
+        : "engines"
+      : currentTabSelected;
+
+  const boardControlsBar = (
+    <BoardControls
+      editingMode={editingMode}
+      toggleEditingMode={toggleEditingMode}
+      dirty={dirty}
+      saveFile={userSaveFile}
+      layout="horizontal"
+    />
+  );
 
   const notationPanel = editingMode ? (
     <EditingCard
@@ -197,12 +240,14 @@ function BoardAnalysis() {
       <GameNotation
         topBar
         controls={
-          <BoardControls
-            editingMode={editingMode}
-            toggleEditingMode={toggleEditingMode}
-            dirty={dirty}
-            saveFile={userSaveFile}
-          />
+          isCompact ? undefined : (
+            <BoardControls
+              editingMode={editingMode}
+              toggleEditingMode={toggleEditingMode}
+              dirty={dirty}
+              saveFile={userSaveFile}
+            />
+          )
         }
       />
       <MoveControls />
@@ -212,6 +257,14 @@ function BoardAnalysis() {
   return (
     <>
       <EvalListener />
+      <ReportModal
+        tab={activeTab!}
+        initialFen={root.fen}
+        moves={getMainLine(root)}
+        reportingMode={reportingMode}
+        closeReportingMode={() => setReportModalOpen(false)}
+        setInProgress={setReportInProgress}
+      />
       <Portal target="#left" style={{ height: "100%" }}>
         <Board
           practicing={practicing}
@@ -230,23 +283,18 @@ function BoardAnalysis() {
           }}
           pos="relative"
         >
-          <CoachBubble
-            annotation={node?.annotations?.[0]}
-            evalCentipawns={
-              node?.score?.value?.type === "cp" ? node.score.value.value : null
-            }
-            turn={node?.fen ? (node.fen.split(" ")[1] as "white" | "black") : "white"}
-          />
           <Tabs
             w="100%"
             h="100%"
-            value={currentTabSelected}
-            onChange={(v) => setCurrentTabSelected(v || (isCompact ? "moves" : "info"))}
+            value={resolvedTab}
+            onChange={(v) => setCurrentTabSelected(v || (isRepertoire ? "practice" : "engines"))}
             keepMounted={false}
             activateTabWithKeyboard={false}
             style={{
               display: "flex",
               flexDirection: "column",
+              minHeight: 0,
+              overflow: "hidden",
             }}
             styles={{
               tabLabel: {
@@ -255,56 +303,95 @@ function BoardAnalysis() {
               tab: {
                 display: "flex",
                 justifyContent: "center",
-                gap: "0.3rem",
+                gap: isCompact ? "0.2rem" : "0.3rem",
+                paddingInline: isCompact ? "8px" : undefined,
+                fontSize: isCompact ? "0.8rem" : undefined,
+                whiteSpace: "nowrap",
+                flexShrink: 0,
               },
             }}
           >
-            <Tabs.List grow>
-              {isCompact && (
-                <Tabs.Tab value="moves" leftSection={<IconFileText size="1rem" />}>
-                  {t("Board.Tabs.Moves")}
+            <Group
+              wrap="nowrap"
+              gap={4}
+              pr={isCompact ? 4 : 0}
+              align="center"
+              style={{
+                flexShrink: 0,
+                borderBottom: isCompact ? "1px solid var(--mantine-color-default-border)" : undefined,
+              }}
+            >
+              <Tabs.List
+                grow
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  flexWrap: "nowrap",
+                  overflowX: isCompact ? "auto" : undefined,
+                  scrollbarWidth: isCompact ? "none" : undefined,
+                  borderBottom: isCompact ? "none" : undefined,
+                }}
+              >
+                {isRepertoire && (
+                  <Tabs.Tab
+                    value="practice"
+                    aria-label={t("Board.Tabs.Practice")}
+                    leftSection={isCompact ? undefined : <IconTargetArrow size="1rem" />}
+                  >
+                    {isCompact ? <IconTargetArrow size="1.2rem" /> : t("Board.Tabs.Practice")}
+                  </Tabs.Tab>
+                )}
+                <Tabs.Tab
+                  value="engines"
+                  aria-label={t("Board.Analysis.Engines")}
+                  leftSection={isCompact ? undefined : <IconCpu size="1rem" />}
+                >
+                  {isCompact ? <IconCpu size="1.2rem" /> : t("Board.Analysis.Engines")}
                 </Tabs.Tab>
-              )}
-              {isRepertoire && (
-                <Tabs.Tab value="practice" leftSection={<IconTargetArrow size="1rem" />}>
-                  {t("Board.Tabs.Practice")}
+                <Tabs.Tab
+                  value="report"
+                  aria-label={t("Board.Analysis.Report")}
+                  leftSection={isCompact ? undefined : <IconChartBar size="1rem" />}
+                >
+                  {isCompact ? <IconChartBar size="1.2rem" /> : t("Board.Analysis.Report")}
                 </Tabs.Tab>
-              )}
-              <Tabs.Tab value="analysis" leftSection={<IconZoomCheck size="1rem" />}>
-                {t("Board.Tabs.Analysis")}
-              </Tabs.Tab>
-              <Tabs.Tab value="database" leftSection={<IconDatabase size="1rem" />}>
-                {t("Board.Tabs.Database")}
-              </Tabs.Tab>
-              <Tabs.Tab value="annotate" leftSection={<IconNotes size="1rem" />}>
-                {t("Board.Tabs.Annotate")}
-              </Tabs.Tab>
-              <Tabs.Tab value="info" leftSection={<IconInfoCircle size="1rem" />}>
-                {t("Board.Tabs.Info")}
-              </Tabs.Tab>
-            </Tabs.List>
-            {isCompact && (
-              <Tabs.Panel value="moves" flex={1} style={{ overflowY: "hidden" }}>
-                {notationPanel}
-              </Tabs.Panel>
-            )}
+                <Tabs.Tab
+                  value="info"
+                  aria-label={t("Board.Tabs.Info")}
+                  leftSection={isCompact ? undefined : <IconInfoCircle size="1rem" />}
+                >
+                  {isCompact ? <IconInfoCircle size="1.2rem" /> : t("Board.Tabs.Info")}
+                </Tabs.Tab>
+                {isCompact && (
+                  <Tabs.Tab
+                    value="moves"
+                    aria-label={t("Board.Tabs.Moves", { defaultValue: "Moves" })}
+                  >
+                    <IconListNumbers size="1.2rem" />
+                  </Tabs.Tab>
+                )}
+              </Tabs.List>
+              {isCompact && <LandscapeNavDrawer inline />}
+            </Group>
             {isRepertoire && (
-              <Tabs.Panel value="practice" flex={1} style={{ overflowY: "hidden" }}>
+              <Tabs.Panel value="practice" flex={1} style={{ minHeight: 0, overflowY: "auto" }}>
                 <PracticePanel />
               </Tabs.Panel>
             )}
-            <Tabs.Panel value="info" flex={1} style={{ overflowY: "hidden" }}>
-              <InfoPanel addGame={addGame} />
+            <Tabs.Panel value="engines" flex={1} style={{ minHeight: 0, overflowY: "hidden" }}>
+              <AnalysisPanel mode="engines" />
             </Tabs.Panel>
-            <Tabs.Panel value="database" flex={1} style={{ overflowY: "hidden" }}>
-              <DatabasePanel />
+            <Tabs.Panel value="report" flex={1} style={{ minHeight: 0, overflowY: "auto" }}>
+              <ReportPanel />
             </Tabs.Panel>
-            <Tabs.Panel value="annotate" flex={1} style={{ overflowY: "hidden" }}>
-              <AnnotationPanel />
+            <Tabs.Panel value="info" flex={1} style={{ minHeight: 0, overflowY: "auto" }}>
+              <InfoPanel addGame={addGame} boardControls={isCompact ? boardControlsBar : undefined} />
             </Tabs.Panel>
-            <Tabs.Panel value="analysis" flex={1} style={{ overflowY: "hidden" }}>
-              <AnalysisPanel />
-            </Tabs.Panel>
+            {isCompact && (
+              <Tabs.Panel value="moves" flex={1} p="xs" style={{ minHeight: 0, overflow: "hidden" }}>
+                {notationPanel}
+              </Tabs.Panel>
+            )}
           </Tabs>
         </Paper>
       </Portal>

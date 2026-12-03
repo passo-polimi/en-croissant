@@ -9,6 +9,7 @@ import { countMainPly, type GameHeaders, getNodeAtPath, type TreeState } from "@
 import GameNotation from "../common/GameNotation";
 import MoveControls from "../common/MoveControls";
 import OpeningName from "../common/OpeningName";
+import { useMobileLayout } from "@/hooks/useMobileLayout";
 import { TreeStateContext, TreeStateProvider } from "../common/TreeStateContext";
 
 function GamePreviewWrapper({
@@ -55,6 +56,7 @@ function GamePreview({
   startAtEnd?: boolean;
 }) {
   const { ref: boardRef, height } = useElementSize();
+  const isPortrait = useMobileLayout() === "portrait";
   const initialGame = useMemo(
     () => (startAtEnd ? { ...game, position: Array(countMainPly(game.root)).fill(0) } : game),
     [game, startAtEnd],
@@ -63,17 +65,31 @@ function GamePreview({
   return (
     <TreeStateProvider initial={initialGame}>
       {showOpening && <OpeningName />}
-      <Group align="end" grow style={{ overflow: "hidden", height: "100%" }}>
-        <Box ref={boardRef}>
-          <PreviewBoard />
-        </Box>
-        {!hideControls && (
-          <Stack style={{ height }} gap="xs">
-            <GameNotation />
-            <MoveControls readOnly />
-          </Stack>
-        )}
-      </Group>
+      {isPortrait ? (
+        <Stack gap="xs" style={{ height: "100%", overflowY: "auto" }}>
+          <Box ref={boardRef} maw={340} w="100%" mx="auto">
+            <PreviewBoard />
+          </Box>
+          {!hideControls && (
+            <Stack gap="xs" style={{ minHeight: 160 }}>
+              <GameNotation />
+              <MoveControls readOnly />
+            </Stack>
+          )}
+        </Stack>
+      ) : (
+        <Group align="end" grow style={{ overflow: "hidden", height: "100%" }}>
+          <Box ref={boardRef}>
+            <PreviewBoard />
+          </Box>
+          {!hideControls && (
+            <Stack style={{ height }} gap="xs">
+              <GameNotation />
+              <MoveControls readOnly />
+            </Stack>
+          )}
+        </Group>
+      )}
     </TreeStateProvider>
   );
 }

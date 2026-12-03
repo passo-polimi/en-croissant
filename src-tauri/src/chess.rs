@@ -254,19 +254,18 @@ pub struct EngineOptions {
 #[tauri::command]
 #[specta::specta]
 pub async fn kill_engines(tab: String, state: tauri::State<'_, AppState>) -> Result<(), Error> {
+    let tab_prefix = format!("{tab}-");
     let keys: Vec<_> = state
         .engine_processes
         .iter()
         .map(|x| x.key().clone())
+        .filter(|key| key.0 == tab || key.0.starts_with(&tab_prefix))
         .collect();
-    for key in keys.clone() {
-        if key.0.starts_with(&tab) {
-            {
-                let process = state.engine_processes.get_mut(&key).unwrap();
-                let mut process = process.lock().await;
-                process.kill().await?;
-            }
-            state.engine_processes.remove(&key);
+    for key in keys {
+        if let Some((_, process_arc)) = state.engine_processes.remove(&key) {
+            let mut process = process_arc.lock().await;
+            let _ = process.kill().await;
+            process.kill_sync();
         }
     }
     Ok(())
@@ -280,12 +279,14 @@ pub async fn kill_engine(
     state: tauri::State<'_, AppState>,
 ) -> Result<(), Error> {
     let key = (tab, engine);
-    if let Some(process) = state.engine_processes.get(&key) {
-        let mut process = process.lock().await;
-        process.kill().await?;
+    if let Some((_, process_arc)) = state.engine_processes.remove(&key) {
+        let mut process = process_arc.lock().await;
+        let _ = process.kill().await;
+        process.kill_sync();
     }
     Ok(())
 }
+
 #[tauri::command]
 #[specta::specta]
 pub async fn stop_engine(
@@ -294,9 +295,10 @@ pub async fn stop_engine(
     state: tauri::State<'_, AppState>,
 ) -> Result<(), Error> {
     let key = (tab, engine);
-    if let Some(process) = state.engine_processes.get(&key) {
-        let mut process = process.lock().await;
-        process.stop().await?;
+    let process_arc = state.engine_processes.get(&key).map(|p| Arc::clone(&*p));
+    if let Some(process_arc) = process_arc {
+        let mut process = process_arc.lock().await;
+        let _ = process.stop().await;
     }
     Ok(())
 }
@@ -309,8 +311,9 @@ pub async fn get_engine_logs(
     state: tauri::State<'_, AppState>,
 ) -> Result<Vec<EngineLog>, Error> {
     let key = (tab, engine);
-    if let Some(process) = state.engine_processes.get(&key) {
-        let process = process.lock().await;
+    let process_arc = state.engine_processes.get(&key).map(|p| Arc::clone(&*p));
+    if let Some(process_arc) = process_arc {
+        let process = process_arc.lock().await;
         Ok(process.base.get_logs())
     } else {
         Ok(Vec::new())
@@ -335,16 +338,17 @@ pub async fn get_best_moves(
     let setup_validation = parse_fen_and_apply_moves(&options.fen, &options.moves);
     if let Err(e) = setup_validation {
         warn!("Invalid position for engine: {:?}", e);
-        if let Some(process) = state.engine_processes.get(&key) {
-            process.lock().await.stop().await?;
+        let process_arc = state.engine_processes.get(&key).map(|p| Arc::clone(&*p));
+        if let Some(process_arc) = process_arc {
+            let _ = process_arc.lock().await.stop().await;
         }
         return Ok(None);
     }
 
-    if state.engine_processes.contains_key(&key) {
+    let existing_process = state.engine_processes.get(&key).map(|p| Arc::clone(&*p));
+    if let Some(process_arc) = existing_process {
         {
-            let process = state.engine_processes.get_mut(&key).unwrap();
-            let mut process = process.lock().await;
+            let mut process = process_arc.lock().await;
             if options == process.options && go_mode == process.go_mode && process.running {
                 return Ok(Some((
                     process.last_progress,
@@ -355,13 +359,13 @@ pub async fn get_best_moves(
         }
         // give time for engine to stop and process previous lines
         tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-        {
-            let process = state.engine_processes.get_mut(&key).unwrap();
-            let mut process = process.lock().await;
+        let still_present = state.engine_processes.get(&key).map(|p| Arc::clone(&*p));
+        if let Some(process_arc) = still_present {
+            let mut process = process_arc.lock().await;
             process.set_options(options.clone()).await?;
             process.go(&go_mode).await?;
+            return Ok(None);
         }
-        return Ok(None);
     }
 
     let (mut process, mut reader) = EngineProcess::new(path).await?;
@@ -578,7 +582,23 @@ pub async fn analyze_game(
         proc.go(&go_mode).await?;
 
         let mut current_analysis = MoveAnalysis::default();
-        while let Ok(Some(line)) = reader.next_line().await {
+        loop {
+            if cancel_flag.load(Ordering::SeqCst) {
+                let _ = proc.kill().await;
+                proc.kill_sync();
+                state.analysis_cancel_flags.remove(&id);
+                return Err(Error::AnalysisCancelled);
+            }
+            let next = tokio::time::timeout(
+                std::time::Duration::from_millis(200),
+                reader.next_line(),
+            )
+            .await;
+            let line = match next {
+                Err(_) => continue,
+                Ok(Ok(Some(line))) => line,
+                Ok(_) => break,
+            };
             match parse_one(&line) {
                 UciMessage::Info(attrs) => {
                     if let Ok(best_moves) =
@@ -595,7 +615,6 @@ pub async fn analyze_game(
                                     current_analysis.best = proc.best_moves.clone();
                                     proc.last_depth = cur_depth;
                                 }
-                                assert_eq!(proc.best_moves.len(), proc.real_multipv as usize);
                                 proc.best_moves.clear();
                             }
                         }

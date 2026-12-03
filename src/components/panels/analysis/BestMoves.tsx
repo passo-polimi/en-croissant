@@ -63,6 +63,7 @@ interface BestMovesProps {
   halfMoves: number;
   dragHandleProps: any;
   orientation: "white" | "black";
+  simpleMobile?: boolean;
 }
 
 function BestMovesComponent({
@@ -73,6 +74,7 @@ function BestMovesComponent({
   halfMoves,
   dragHandleProps,
   orientation,
+  simpleMobile,
 }: BestMovesProps) {
   const { t } = useTranslation();
 
@@ -98,6 +100,21 @@ function BestMovesComponent({
       }));
     }
   }, [engine.settings, engine.go, settings.synced, setSettings2]);
+
+  useEffect(() => {
+    if (!simpleMobile) return;
+    const hasLimit = settings.settings.some(
+      (s) => s.name === "UCI_LimitStrength" && s.value === "true",
+    );
+    if (hasLimit) {
+      setSettings2((prev) => ({
+        ...prev,
+        settings: prev.settings.map((s) =>
+          s.name === "UCI_LimitStrength" ? { ...s, value: "false" } : s,
+        ),
+      }));
+    }
+  }, [simpleMobile, settings.settings, setSettings2]);
 
   const setSettings = useCallback(
     (fn: (prev: Settings) => Settings) => {
@@ -185,60 +202,64 @@ function BestMovesComponent({
             error={error}
           />
         </Accordion.Control>
-        <ActionIcon.Group>
-          <Tooltip label="Check the opponent's threat">
+        {!simpleMobile && (
+          <ActionIcon.Group>
+            <Tooltip label="Check the opponent's threat">
+              <ActionIcon
+                size="lg"
+                onClick={() => setThreat(!threat)}
+                disabled={!settings.enabled}
+                variant="transparent"
+                mt="auto"
+                mb="auto"
+              >
+                <IconTargetArrow color={threat ? "red" : undefined} size="1rem" />
+              </ActionIcon>
+            </Tooltip>
+            <Tooltip label={isDetached ? "Unpin from notation" : "Pin above notation"}>
+              <ActionIcon
+                size="lg"
+                onClick={() =>
+                  startTransition(() => {
+                    setDetachedEngineId(isDetached ? null : engine.id);
+                  })
+                }
+                variant={isDetached ? "light" : "transparent"}
+                mt="auto"
+                mb="auto"
+              >
+                {isDetached ? <IconPinnedOff size="1rem" /> : <IconPinned size="1rem" />}
+              </ActionIcon>
+            </Tooltip>
+            <ActionIcon size="lg" onClick={() => toggleSettingsOn()} mt="auto" mb="auto">
+              <IconSettings size="1rem" />
+            </ActionIcon>
             <ActionIcon
               size="lg"
-              onClick={() => setThreat(!threat)}
-              disabled={!settings.enabled}
-              variant="transparent"
+              mr={8}
               mt="auto"
               mb="auto"
+              style={{
+                cursor: "grab",
+              }}
+              {...dragHandleProps}
             >
-              <IconTargetArrow color={threat ? "red" : undefined} size="1rem" />
+              <IconGripVertical size="1rem" />
             </ActionIcon>
-          </Tooltip>
-          <Tooltip label={isDetached ? "Unpin from notation" : "Pin above notation"}>
-            <ActionIcon
-              size="lg"
-              onClick={() =>
-                startTransition(() => {
-                  setDetachedEngineId(isDetached ? null : engine.id);
-                })
-              }
-              variant={isDetached ? "light" : "transparent"}
-              mt="auto"
-              mb="auto"
-            >
-              {isDetached ? <IconPinnedOff size="1rem" /> : <IconPinned size="1rem" />}
-            </ActionIcon>
-          </Tooltip>
-          <ActionIcon size="lg" onClick={() => toggleSettingsOn()} mt="auto" mb="auto">
-            <IconSettings size="1rem" />
-          </ActionIcon>
-          <ActionIcon
-            size="lg"
-            mr={8}
-            mt="auto"
-            mb="auto"
-            style={{
-              cursor: "grab",
-            }}
-            {...dragHandleProps}
-          >
-            <IconGripVertical size="1rem" />
-          </ActionIcon>
-        </ActionIcon.Group>
+          </ActionIcon.Group>
+        )}
       </Box>
-      <Collapse expanded={settingsOn} px={30} pb={15}>
-        <EngineSettingsForm
-          engine={engine}
-          settings={settings}
-          setSettings={setSettings}
-          color={id < 4 ? arrowColors[id].strong : theme.primaryColor}
-          remote={engine.type !== "local"}
-        />
-      </Collapse>
+      {!simpleMobile && (
+        <Collapse expanded={settingsOn} px={30} pb={15}>
+          <EngineSettingsForm
+            engine={engine}
+            settings={settings}
+            setSettings={setSettings}
+            color={id < 4 ? arrowColors[id].strong : theme.primaryColor}
+            remote={engine.type !== "local"}
+          />
+        </Collapse>
+      )}
 
       <Progress
         value={isGameOver ? 0 : progress}

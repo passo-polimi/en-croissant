@@ -19,21 +19,25 @@ import {
   IconChess,
   IconFlag,
   IconFolder,
+  IconHome,
   IconKeyboard,
   IconMouse,
   IconReload,
   IconSearch,
   IconShield,
+  IconSparkles,
   IconVolume,
 } from "@tabler/icons-react";
 import { useLoaderData } from "@tanstack/react-router";
 import { open } from "@tauri-apps/plugin-dialog";
+import { platform } from "@tauri-apps/plugin-os";
 import { useAtom } from "jotai";
 import { RESET } from "jotai/utils";
 import posthog from "posthog-js";
 import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMobileLayout } from "@/hooks/useMobileLayout";
+import { MobilePageHeader } from "@/components/common/MobilePageHeader";
 import {
   autoPromoteAtom,
   autoSaveAtom,
@@ -41,6 +45,8 @@ import {
   enableBoardScrollAtom,
   eraseDrawablesOnClickAtom,
   forcedEnPassantAtom,
+  homeCardsVisibilityAtom,
+  type HomeCardsVisibility,
   materialDisplayAtom,
   moveHighlightAtom,
   immersiveLandscapeAtom,
@@ -69,6 +75,7 @@ import {
 import { keyMapAtom } from "@/state/keybinds";
 import FileInput from "../common/FileInput";
 import BoardSelect from "./BoardSelect";
+import { CoachSettingsSection } from "@/coach/ui/CoachSettingsSection";
 import ColorControl from "./ColorControl";
 import DimensionToggle from "./DimensionToggle";
 import FontSizeSlider from "./FontSizeSlider";
@@ -83,6 +90,7 @@ import UiModeToggle from "./UiModeToggle";
 import VolumeSlider from "./VolumeSlider";
 
 type SettingCategory =
+  | "home"
   | "board"
   | "inputs"
   | "anarchy"
@@ -91,6 +99,7 @@ type SettingCategory =
   | "keybinds"
   | "directories"
   | "repertoire"
+  | "coach"
   | "privacy";
 
 interface SettingItem {
@@ -113,15 +122,16 @@ function SettingRow({
   children: React.ReactNode;
   highlight?: boolean;
 }) {
+  const isMobile = useMobileLayout() !== "desktop";
   return (
     <Group
       justify="space-between"
-      wrap="nowrap"
-      gap="xl"
+      wrap={isMobile ? "wrap" : "nowrap"}
+      gap={isMobile ? "sm" : "xl"}
       className={classes.item}
       style={highlight ? { backgroundColor: "var(--mantine-color-yellow-light)" } : undefined}
     >
-      <div>
+      <div style={isMobile ? { flex: "1 1 200px", minWidth: 0 } : undefined}>
         <Text>{title}</Text>
         <Text size="xs" c="dimmed">
           {description}
@@ -189,9 +199,121 @@ export default function Page() {
   const [materialDisplay, setMaterialDisplay] = useAtom(materialDisplayAtom);
   const [defaultPanelTab, setDefaultPanelTab] = useAtom(defaultPanelTabAtom);
   const [practiceAutoDifficulty, setPracticeAutoDifficulty] = useAtom(practiceAutoDifficultyAtom);
+  const [homeVisibility, setHomeVisibility] = useAtom(homeCardsVisibilityAtom);
+
+  const layoutModeSettings = useMobileLayout();
+  const isMobileSettings = layoutModeSettings !== "desktop";
+  let isMobileOs = false;
+  try {
+    const p = platform();
+    isMobileOs = p === "android" || p === "ios";
+  } catch {
+    isMobileOs = false;
+  }
+  const hideDesktopSettings = isMobileOs || isMobileSettings;
+
+  const toggleHomeCard = (key: keyof HomeCardsVisibility, checked: boolean) => {
+    setHomeVisibility((prev) => ({ ...prev, [key]: checked }));
+  };
 
   const settings: SettingItem[] = useMemo(
     () => [
+      // Home / Start screen settings
+      {
+        id: "home-play",
+        category: "home",
+        title: t("Home.Card.PlayChess.Title"),
+        description: t("Home.Card.PlayChess.Desc"),
+        keywords: ["home", "start", "play", "schermata"],
+        render: () => (
+          <Switch
+            checked={homeVisibility.play !== false}
+            onChange={(e) => toggleHomeCard("play", e.currentTarget.checked)}
+          />
+        ),
+      },
+      {
+        id: "home-analysis",
+        category: "home",
+        title: t("Home.Card.AnalysisBoard.Title"),
+        description: t("Home.Card.AnalysisBoard.Desc"),
+        keywords: ["home", "start", "analysis", "schermata"],
+        render: () => (
+          <Switch
+            checked={homeVisibility.analysis !== false}
+            onChange={(e) => toggleHomeCard("analysis", e.currentTarget.checked)}
+          />
+        ),
+      },
+      {
+        id: "home-repertoire",
+        category: "home",
+        title: t("Home.Card.NewRepertoire.Title"),
+        description: t("Home.Card.NewRepertoire.Desc"),
+        keywords: ["home", "start", "repertoire", "schermata"],
+        render: () => (
+          <Switch
+            checked={homeVisibility.repertoire !== false}
+            onChange={(e) => toggleHomeCard("repertoire", e.currentTarget.checked)}
+          />
+        ),
+      },
+      {
+        id: "home-import",
+        category: "home",
+        title: t("Home.Card.ImportGame.Title"),
+        description: t("Home.Card.ImportGame.Desc"),
+        keywords: ["home", "start", "import", "pgn", "schermata"],
+        render: () => (
+          <Switch
+            checked={homeVisibility.import !== false}
+            onChange={(e) => toggleHomeCard("import", e.currentTarget.checked)}
+          />
+        ),
+      },
+      {
+        id: "home-coach",
+        category: "home",
+        title: t("Home.Card.Coach.Title", { defaultValue: "Coach Training" }),
+        description: t("Home.Card.Coach.Desc", {
+          defaultValue: "Play against styled bots with calibrated strength, guided by real-time coach advice.",
+        }),
+        keywords: ["home", "start", "coach", "schermata"],
+        render: () => (
+          <Switch
+            checked={homeVisibility.coach !== false}
+            onChange={(e) => toggleHomeCard("coach", e.currentTarget.checked)}
+          />
+        ),
+      },
+      {
+        id: "home-puzzles",
+        category: "home",
+        title: t("Home.Card.Puzzle.Title"),
+        description: t("Home.Card.Puzzle.Desc"),
+        keywords: ["home", "start", "puzzle", "schermata"],
+        render: () => (
+          <Switch
+            checked={homeVisibility.puzzles !== false}
+            onChange={(e) => toggleHomeCard("puzzles", e.currentTarget.checked)}
+          />
+        ),
+      },
+      {
+        id: "home-recent-files",
+        category: "home",
+        title: t("Home.RecentFiles.Title"),
+        description: t("Settings.Home.RecentFiles.Desc", {
+          defaultValue: "Show the recent files list on the start screen",
+        }),
+        keywords: ["home", "start", "recent", "files", "schermata"],
+        render: () => (
+          <Switch
+            checked={homeVisibility.recentFiles !== false}
+            onChange={(e) => toggleHomeCard("recentFiles", e.currentTarget.checked)}
+          />
+        ),
+      },
       // Board settings
       {
         id: "piece-dest",
@@ -286,9 +408,13 @@ export default function Page() {
       {
         id: "piece-pendulum-physics",
         category: "board",
-        title: "Fisica del Pendolo per i Pezzi in Presa (Cardine)",
-        description:
-          "Simula la fisica realistica di un pendolo quando muovi i pezzi con il mouse: il pezzo oscilla dinamicamente attorno al punto di cardine in cui è stato afferrato.",
+        title: t("Settings.Board.PendulumPhysics", {
+          defaultValue: "Piece Pendulum Physics (Pivot Drag)",
+        }),
+        description: t("Settings.Board.PendulumPhysics.Desc", {
+          defaultValue:
+            "Simulates realistic pendulum physics while dragging pieces around their grab pivot.",
+        }),
         keywords: ["pendulum", "physics", "animation", "drag", "cardine", "pezzi", "fisica"],
         render: () => <SettingsSwitch atom={piecePendulumPhysicsAtom} />,
       },
@@ -399,19 +525,30 @@ export default function Page() {
         category: "board",
         title: t("Settings.DefaultPanelTab"),
         description: t("Settings.DefaultPanelTab.Desc"),
-        keywords: ["default", "panel", "tab", "open", "analysis", "database", "annotate", "info"],
+        keywords: ["default", "panel", "tab", "open", "analysis", "engines", "report", "moves", "info"],
         render: () => (
           <Select
-            data={[
-              { label: t("Board.Tabs.Analysis"), value: "analysis" },
-              { label: t("Board.Tabs.Database"), value: "database" },
-              { label: t("Board.Tabs.Annotate"), value: "annotate" },
-              { label: t("Board.Tabs.Info"), value: "info" },
-            ]}
+            data={
+              hideDesktopSettings
+                ? [
+                    { label: t("Board.Analysis.Engines"), value: "engines" },
+                    { label: t("Board.Analysis.Report"), value: "report" },
+                    { label: t("Board.Tabs.Info"), value: "info" },
+                    { label: t("Board.Tabs.Moves", { defaultValue: "Moves" }), value: "moves" },
+                  ]
+                : [
+                    { label: t("Board.Tabs.Analysis"), value: "analysis" },
+                    { label: t("Board.Tabs.Database"), value: "database" },
+                    { label: t("Board.Tabs.Annotate"), value: "annotate" },
+                    { label: t("Board.Tabs.Info"), value: "info" },
+                  ]
+            }
             allowDeselect={false}
             value={defaultPanelTab}
             onChange={(val) =>
-              setDefaultPanelTab(val as "analysis" | "database" | "annotate" | "info")
+              setDefaultPanelTab(
+                val as "engines" | "report" | "moves" | "analysis" | "database" | "annotate" | "info",
+              )
             }
           />
         ),
@@ -446,8 +583,13 @@ export default function Page() {
       {
         id: "ui-theme-mode",
         category: "appearance",
-        title: "Modalità Interfaccia: Base / Avanzata (Restyling)",
-        description: "Seleziona 'Avanzata' per l'interfaccia moderna in stile Chess.com (palette scura #262421/#302E2B, accenti verdi #81B64C, bordi arrotondati e micro-animazioni).",
+        title: t("Settings.Appearance.UiMode", {
+          defaultValue: "Interface Mode: Base / Enhanced",
+        }),
+        description: t("Settings.Appearance.UiMode.Desc", {
+          defaultValue:
+            "Select Enhanced for the modern Chess.com-style dark theme with green accents and micro-animations.",
+        }),
         keywords: ["theme", "chesscom", "enhanced", "restyling", "modern", "interfaccia"],
         render: () => <UiModeToggle />,
       },
@@ -730,6 +872,7 @@ export default function Page() {
       setDefaultPanelTab,
       practiceAutoDifficulty,
       setPracticeAutoDifficulty,
+      homeVisibility,
     ],
   );
 
@@ -740,6 +883,13 @@ export default function Page() {
     { title: string; description: string; icon: React.ReactNode }
   > = useMemo(
     () => ({
+      home: {
+        title: t("Settings.Home.Title", { defaultValue: "Home" }),
+        description: t("Settings.Home.Desc", {
+          defaultValue: "Choose which sections to display on the start screen",
+        }),
+        icon: <IconHome size="1rem" />,
+      },
       board: {
         title: t("Settings.Board"),
         description: t("Settings.Board.Desc"),
@@ -780,6 +930,13 @@ export default function Page() {
         description: t("Settings.Repertoire.Desc"),
         icon: <IconBook size="1rem" />,
       },
+      coach: {
+        title: t("Settings.Coach.Title", { defaultValue: "Coach" }),
+        description: t("Settings.Coach.Desc", {
+          defaultValue: "Choose your default Coach or import custom coach packs.",
+        }),
+        icon: <IconSparkles size="1rem" />,
+      },
       privacy: {
         title: t("Settings.Privacy"),
         description: t("Settings.Privacy.Desc"),
@@ -803,9 +960,10 @@ export default function Page() {
   }, [searchQuery, settings, categoryInfo]);
 
   const renderSearchResults = () => {
-    if (!filteredSettings) return null;
+    const activeResults = visibleSearchSettings ?? filteredSettings;
+    if (!activeResults) return null;
 
-    if (filteredSettings.length === 0) {
+    if (activeResults.length === 0) {
       return (
         <Card withBorder p="lg" className={classes.card} w="100%">
           <Text c="dimmed" ta="center">
@@ -816,7 +974,7 @@ export default function Page() {
     }
 
     // Group filtered settings by category
-    const groupedSettings = filteredSettings.reduce(
+    const groupedSettings = activeResults.reduce(
       (acc, setting) => {
         if (!acc[setting.category]) {
           acc[setting.category] = [];
@@ -848,8 +1006,17 @@ export default function Page() {
     );
   };
 
+  const desktopOnlySettingIds = useMemo(
+    () => new Set(["preview-board", "scroll-moves", "title-bar"]),
+    [],
+  );
+
   const renderCategorySettings = (category: SettingCategory) => {
-    const categorySettings = settings.filter((s) => s.category === category);
+    const categorySettings = settings.filter(
+      (s) =>
+        s.category === category &&
+        (!hideDesktopSettings || !desktopOnlySettingIds.has(s.id)),
+    );
     return categorySettings.map((setting) => (
       <SettingRow key={setting.id} title={setting.title} description={setting.description}>
         {setting.render()}
@@ -857,33 +1024,55 @@ export default function Page() {
     ));
   };
 
-  const layoutModeSettings = useMobileLayout();
-  const isPortraitSettings = layoutModeSettings === "portrait";
-  const isMobileSettings = layoutModeSettings !== "desktop";
+  const visibleSearchSettings = useMemo(() => {
+    if (!filteredSettings) return null;
+    if (!hideDesktopSettings) return filteredSettings;
+    return filteredSettings.filter(
+      (s) =>
+        s.category !== "keybinds" &&
+        s.category !== "directories" &&
+        !desktopOnlySettingIds.has(s.id),
+    );
+  }, [filteredSettings, hideDesktopSettings, desktopOnlySettingIds]);
+
+  const scrollTabIntoView = (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (isMobileSettings) {
+      e.currentTarget.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+    }
+  };
+
+  const searchInputNode = (
+    <TextInput
+      ref={searchInputRef}
+      size={isMobileSettings ? "sm" : undefined}
+      placeholder={t("Common.Search")}
+      leftSection={<IconSearch size="1rem" />}
+      value={searchQuery}
+      onChange={(e) => setSearchQuery(e.currentTarget.value)}
+      onKeyDown={(e) => {
+        if (e.key === "f" && (e.metaKey || e.ctrlKey)) {
+          e.preventDefault();
+        }
+        if (e.key === "Escape") {
+          setSearchQuery("");
+          searchInputRef.current?.blur();
+        }
+      }}
+      style={isMobileSettings ? { width: "100%" } : { flex: 1, maxWidth: 400 }}
+    />
+  );
 
   return (
     <Stack h="100%" gap={0}>
-      <Group px="md" pt="md" pb="sm">
-        <TextInput
-          ref={searchInputRef}
-          placeholder={t("Common.Search")}
-          leftSection={<IconSearch size="1rem" />}
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.currentTarget.value)}
-          onKeyDown={(e) => {
-            if (e.key === "f" && (e.metaKey || e.ctrlKey)) {
-              e.preventDefault();
-            }
-            if (e.key === "Escape") {
-              setSearchQuery("");
-              searchInputRef.current?.blur();
-            }
-          }}
-          style={{ flex: 1, maxWidth: 400 }}
-        />
-      </Group>
+      {isMobileSettings ? (
+        <MobilePageHeader leftSection={searchInputNode} />
+      ) : (
+        <Group px="md" pt="md" pb="sm">
+          {searchInputNode}
+        </Group>
+      )}
       {filteredSettings ? (
-        <ScrollArea flex={1} px="md">
+        <ScrollArea flex={1} px={isMobileSettings ? "xs" : "md"} pt={isMobileSettings ? "xs" : 0}>
           {renderSearchResults()}
           <Text size="xs" c="dimmed" ta="right" py="md">
             En Croissant v{version}
@@ -891,13 +1080,13 @@ export default function Page() {
         </ScrollArea>
       ) : (
         <Tabs
-          defaultValue="board"
-          orientation={isPortraitSettings ? "horizontal" : "vertical"}
+          defaultValue="home"
+          orientation={isMobileSettings ? "horizontal" : "vertical"}
           flex={1}
           style={{
             overflow: "hidden",
             display: "flex",
-            flexDirection: isPortraitSettings ? "column" : "row",
+            flexDirection: isMobileSettings ? "column" : "row",
           }}
           styles={{
             tabLabel: {
@@ -906,49 +1095,72 @@ export default function Page() {
           }}
         >
           <Tabs.List
-            h={isPortraitSettings ? "auto" : "100%"}
+            h={isMobileSettings ? "auto" : "100%"}
             style={
-              isPortraitSettings
+              isMobileSettings
                 ? {
                     flexWrap: "nowrap",
                     overflowX: "auto",
+                    scrollbarWidth: "none",
                     flexShrink: 0,
-                    paddingInline: "8px",
+                    paddingInline: "6px",
                   }
                 : undefined
             }
           >
-            <Tabs.Tab value="board" leftSection={<IconChess size="1rem" />}>
+            <Tabs.Tab value="home" leftSection={<IconHome size="1rem" />} onClick={scrollTabIntoView}>
+              {t("Settings.Home.Title", { defaultValue: "Home" })}
+            </Tabs.Tab>
+            <Tabs.Tab value="board" leftSection={<IconChess size="1rem" />} onClick={scrollTabIntoView}>
               {t("Settings.Board")}
             </Tabs.Tab>
-            <Tabs.Tab value="inputs" leftSection={<IconMouse size="1rem" />}>
+            <Tabs.Tab value="inputs" leftSection={<IconMouse size="1rem" />} onClick={scrollTabIntoView}>
               {t("Settings.Inputs")}
             </Tabs.Tab>
-            <Tabs.Tab value="anarchy" leftSection={<IconFlag size="1rem" />}>
+            <Tabs.Tab value="anarchy" leftSection={<IconFlag size="1rem" />} onClick={scrollTabIntoView}>
               {t("Settings.Anarchy")}
             </Tabs.Tab>
-            <Tabs.Tab value="appearance" leftSection={<IconBrush size="1rem" />}>
+            <Tabs.Tab value="appearance" leftSection={<IconBrush size="1rem" />} onClick={scrollTabIntoView}>
               {t("Settings.Appearance")}
             </Tabs.Tab>
-            <Tabs.Tab value="sound" leftSection={<IconVolume size="1rem" />}>
+            <Tabs.Tab value="sound" leftSection={<IconVolume size="1rem" />} onClick={scrollTabIntoView}>
               {t("Settings.Sound")}
             </Tabs.Tab>
-            <Tabs.Tab value="keybinds" leftSection={<IconKeyboard size="1rem" />}>
-              {t("Settings.Keybinds")}
-            </Tabs.Tab>
-            <Tabs.Tab value="directories" leftSection={<IconFolder size="1rem" />}>
-              {t("Settings.Directories")}
-            </Tabs.Tab>
-            <Tabs.Tab value="repertoire" leftSection={<IconBook size="1rem" />}>
+            {!hideDesktopSettings && (
+              <>
+                <Tabs.Tab value="keybinds" leftSection={<IconKeyboard size="1rem" />}>
+                  {t("Settings.Keybinds")}
+                </Tabs.Tab>
+                <Tabs.Tab value="directories" leftSection={<IconFolder size="1rem" />}>
+                  {t("Settings.Directories")}
+                </Tabs.Tab>
+              </>
+            )}
+            <Tabs.Tab value="repertoire" leftSection={<IconBook size="1rem" />} onClick={scrollTabIntoView}>
               {t("Settings.Repertoire")}
             </Tabs.Tab>
-            <Tabs.Tab value="privacy" leftSection={<IconShield size="1rem" />}>
+            <Tabs.Tab value="coach" leftSection={<IconSparkles size="1rem" />} onClick={scrollTabIntoView}>
+              {t("Settings.Coach.Title", { defaultValue: "Coach" })}
+            </Tabs.Tab>
+            <Tabs.Tab value="privacy" leftSection={<IconShield size="1rem" />} onClick={scrollTabIntoView}>
               {t("Settings.Privacy")}
             </Tabs.Tab>
           </Tabs.List>
-          <Stack flex={1} px={isPortraitSettings ? "xs" : "md"} style={{ minHeight: 0, minWidth: 0, overflow: "hidden" }}>
+          <Stack flex={1} px={isMobileSettings ? "xs" : "md"} pt={isMobileSettings ? "xs" : 0} style={{ minHeight: 0, minWidth: 0, overflow: "hidden" }}>
             <ScrollArea h="100%">
-              <Card withBorder p="lg" className={classes.card} w="100%">
+              <Card withBorder p={isMobileSettings ? "sm" : "lg"} className={classes.card} w="100%">
+                <Tabs.Panel value="home">
+                  <Text size="lg" fw={500} className={classes.title}>
+                    {t("Settings.Home.Title", { defaultValue: "Home" })}
+                  </Text>
+                  <Text size="xs" c="dimmed" mt={3} mb="lg">
+                    {t("Settings.Home.Desc", {
+                      defaultValue: "Choose which sections to display on the start screen",
+                    })}
+                  </Text>
+                  {renderCategorySettings("home")}
+                </Tabs.Panel>
+
                 <Tabs.Panel value="board">
                   <Text size="lg" fw={500} className={classes.title}>
                     {t("Settings.Board")}
@@ -989,8 +1201,13 @@ export default function Page() {
                   {renderCategorySettings("appearance")}
                   {isMobileSettings && (
                     <SettingRow
-                      title="Modalità immersiva in landscape"
-                      description="Nasconde le barre di sistema in orizzontale per massimizzare la scacchiera"
+                      title={t("Settings.Appearance.ImmersiveLandscape", {
+                        defaultValue: "Immersive Landscape Mode",
+                      })}
+                      description={t("Settings.Appearance.ImmersiveLandscape.Desc", {
+                        defaultValue:
+                          "Hides system status & navigation bars in landscape to maximize board size.",
+                      })}
                     >
                       <SettingsSwitch atom={immersiveLandscapeAtom} />
                     </SettingRow>
@@ -1065,6 +1282,18 @@ export default function Page() {
                     {t("Settings.Repertoire.Desc")}
                   </Text>
                   {renderCategorySettings("repertoire")}
+                </Tabs.Panel>
+
+                <Tabs.Panel value="coach">
+                  <Text size="lg" fw={500} className={classes.title}>
+                    {t("Settings.Coach.Title", { defaultValue: "Coach" })}
+                  </Text>
+                  <Text size="xs" c="dimmed" mt={3} mb="lg">
+                    {t("Settings.Coach.Desc", {
+                      defaultValue: "Choose your default Coach or import custom coach packs.",
+                    })}
+                  </Text>
+                  <CoachSettingsSection />
                 </Tabs.Panel>
 
                 <Tabs.Panel value="privacy">

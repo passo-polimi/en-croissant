@@ -24,10 +24,12 @@ fn open_database(path: &Path) -> Result<Connection, Error> {
             "This puzzle database uses the old SQLite format. Download the latest DuckDB puzzle database.",
         ).into());
     }
-    Ok(Connection::open_with_flags(
-        path,
-        Config::default().access_mode(AccessMode::ReadOnly)?,
-    )?)
+    let config = Config::default().access_mode(AccessMode::ReadOnly)?;
+    #[cfg(target_os = "android")]
+    let config = config
+        .with("memory_limit", "128MB")?
+        .with("threads", "2")?;
+    Ok(Connection::open_with_flags(path, config)?)
 }
 
 static PUZZLE_CACHE: Lazy<Mutex<PuzzleCache>> = Lazy::new(|| Mutex::new(PuzzleCache::new()));

@@ -34,6 +34,8 @@ import {
 } from "@tabler/icons-react";
 import { useNavigate } from "@tanstack/react-router";
 import { useMobileLayout } from "@/hooks/useMobileLayout";
+import { useAndroidBackHandler } from "@/utils/androidBack";
+import { MobilePageHeader } from "@/components/common/MobilePageHeader";
 import { IconArrowLeft } from "@tabler/icons-react";
 import { platform } from "@tauri-apps/plugin-os";
 import { open } from "@tauri-apps/plugin-dialog";
@@ -98,20 +100,39 @@ export default function EnginesPage() {
   const hasSearch = search.trim().length > 0;
   const hasEngines = enginesList.length > 0;
 
-  const isPortrait = useMobileLayout() === "portrait";
+  const layoutMode = useMobileLayout();
+  const isMobile = layoutMode !== "desktop";
+  const isPortrait = layoutMode === "portrait";
   const showList = !isPortrait || !selectedEngine || selected === undefined;
   const showDetail = !isPortrait || (!!selectedEngine && selected !== undefined);
 
+  useAndroidBackHandler(isPortrait && !!selectedEngine && selected !== undefined, () => setSelected(null));
+
   return (
-    <Stack h="100%">
+    <Stack h="100%" gap={isMobile ? 0 : undefined}>
       <AddEngine opened={opened} setOpened={setOpened} />
-      <Group align="baseline" py="sm" pl="lg">
-        <Title>{t("Engines.Title")}</Title>
-        <OpenFolderButton base="Engines" folder="engines" />
-      </Group>
-      <Group grow flex={1} style={{ overflow: "hidden" }} align="start" px="md" pb="md">
+      {isMobile ? (
+        <MobilePageHeader
+          title={isPortrait && selectedEngine ? selectedEngine.name : t("Engines.Title")}
+          onBack={isPortrait && selectedEngine ? () => setSelected(null) : undefined}
+        />
+      ) : (
+        <Group align="baseline" py="sm" pl="lg">
+          <Title>{t("Engines.Title")}</Title>
+          <OpenFolderButton base="Engines" folder="engines" />
+        </Group>
+      )}
+      <Group
+        grow
+        flex={1}
+        style={{ overflow: "hidden" }}
+        align="start"
+        px={isMobile ? "xs" : "md"}
+        pt={isMobile ? "xs" : 0}
+        pb={isMobile ? "xs" : "md"}
+      >
         {showList && (
-        <Paper withBorder style={{ borderWidth: 2 }} h="100%">
+        <Paper withBorder style={{ borderWidth: isMobile ? 1 : 2 }} h="100%">
           <Stack gap={0} h="100%" style={{ overflow: "hidden" }}>
             <Group p="xs" gap="xs">
               <Input
@@ -137,7 +158,7 @@ export default function EnginesPage() {
                       ? [
                           {
                             label: "ELO",
-                            value: item.elo ? item.elo.toString() : "??",
+                            value: item.elo ? item.elo.toString() : "-",
                           },
                         ]
                       : [{ label: "Type", value: "Cloud" }];
@@ -195,18 +216,12 @@ export default function EnginesPage() {
             </Center>
           </Paper>
         ) : (
-          <Paper withBorder style={{ borderWidth: 2, overflowY: "auto" }} p="md" h="100%">
-            {isPortrait && (
-              <Button
-                variant="subtle"
-                size="sm"
-                leftSection={<IconArrowLeft size={16} />}
-                onClick={() => setSelected(null)}
-                mb="xs"
-              >
-                {t("Engines.Title")}
-              </Button>
-            )}
+          <Paper
+            withBorder
+            style={{ borderWidth: isMobile ? 1 : 2, overflowY: "auto" }}
+            p={isMobile ? "sm" : "md"}
+            h="100%"
+          >
             {selectedEngine.type === "local" ? (
               <EngineSettings selected={selected} setSelected={setSelected} />
             ) : (
@@ -214,7 +229,7 @@ export default function EnginesPage() {
                 <Divider variant="dashed" label={t("Common.GeneralSettings")} />
 
                 <TextInput
-                  w="50%"
+                  w={isPortrait ? "100%" : "50%"}
                   label={t("Common.Name")}
                   value={selectedEngine.name}
                   onChange={(e) => {
@@ -227,7 +242,7 @@ export default function EnginesPage() {
                 />
 
                 <Divider variant="dashed" label={t("Engines.Settings.AdvancedSettings")} />
-                <Stack w="50%">
+                <Stack w={isPortrait ? "100%" : "50%"}>
                   <Text fw="bold">{t("Engines.Settings.NumOfLines")}</Text>
                   <LinesSlider
                     value={
@@ -377,14 +392,16 @@ function EngineSettings({
 
   const [deleteModal, toggleDeleteModal] = useToggle();
   const [jsonModal, toggleJSONModal] = useToggle();
+  const isMobile = useMobileLayout() !== "desktop";
+  const isPortrait = useMobileLayout() === "portrait";
   const syzygyPathSeparator = platform() === "windows" ? ";" : ":";
 
   return (
     <ScrollArea h="100%" offsetScrollbars>
       <Stack>
         <Divider variant="dashed" label={t("Common.GeneralSettings")} />
-        <Group grow align="start" wrap="nowrap">
-          <Stack>
+        <Group grow={!isPortrait} align="start" wrap={isPortrait ? "wrap" : "nowrap"}>
+          <Stack style={{ flex: 1, minWidth: 0 }}>
             <Group wrap="nowrap" w="100%">
               <TextInput
                 flex={1}
@@ -415,20 +432,20 @@ function EngineSettings({
               />
             </Group>
           </Stack>
-          <Center>
+          <Center w={isPortrait ? "100%" : undefined}>
             {engine.image ? (
               <Paper withBorder style={{ cursor: "pointer" }} onClick={changeImage}>
                 <LocalImage
                   src={engine.image}
                   alt={engine.name}
-                  mah="10rem"
+                  mah={isPortrait ? "5rem" : "10rem"}
                   maw="100%"
                   fit="contain"
                 />
               </Paper>
             ) : (
               <ActionIcon
-                size="10rem"
+                size={isPortrait ? "5rem" : "10rem"}
                 variant="subtle"
                 styles={{
                   root: {
@@ -437,7 +454,7 @@ function EngineSettings({
                 }}
                 onClick={changeImage}
               >
-                <IconPhotoPlus size="2.5rem" />
+                <IconPhotoPlus size={isPortrait ? "1.75rem" : "2.5rem"} />
               </ActionIcon>
             )}
           </Center>
@@ -449,7 +466,7 @@ function EngineSettings({
         />
 
         <Divider variant="dashed" label={t("Engines.Settings.AdvancedSettings")} />
-        <SimpleGrid cols={2}>
+        <SimpleGrid cols={{ base: 1, sm: 2 }}>
           {completeOptions
             .filter((option: { type: string }) => option.type !== "check")
             .map((option: any) => {
@@ -542,7 +559,7 @@ function EngineSettings({
                 .otherwise(() => null);
             })}
         </SimpleGrid>
-        <SimpleGrid cols={2}>
+        <SimpleGrid cols={{ base: 1, sm: 2 }}>
           {completeOptions
             .filter((option) => option.type === "check")
             .map((o) => {
@@ -560,8 +577,8 @@ function EngineSettings({
             })}
         </SimpleGrid>
 
-        <Group justify="end">
-          <Button variant="default" onClick={() => toggleJSONModal(true)}>
+        <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="xs">
+          <Button variant="default" fullWidth={isMobile} onClick={() => toggleJSONModal(true)}>
             {t("Engines.Settings.EditJSON")}
           </Button>
           <Button
@@ -601,10 +618,10 @@ function EngineSettings({
           >
             {t("Common.Duplicate")}
           </Button>
-          <Button color="red" onClick={() => toggleDeleteModal()}>
+          <Button color="red" fullWidth={isMobile} onClick={() => toggleDeleteModal()}>
             {t("Common.Remove")}
           </Button>
-        </Group>
+        </SimpleGrid>
         <ConfirmModal
           title={t("Engines.Remove.Title")}
           description={t("Engines.Remove.Message")}
@@ -661,8 +678,16 @@ function JSONModal({
     }
   }, [opened, engine]);
 
+  const isMobile = useMobileLayout() !== "desktop";
+
   return (
-    <Modal opened={opened} onClose={toggleOpened} title={t("Engines.Settings.EditJSON")} size="xl">
+    <Modal
+      opened={opened}
+      onClose={toggleOpened}
+      title={t("Engines.Settings.EditJSON")}
+      fullScreen={isMobile}
+      size={isMobile ? undefined : "xl"}
+    >
       <JsonInput
         autosize
         value={value}
@@ -692,17 +717,18 @@ function JSONModal({
 }
 
 function EngineName({ engine }: { engine: Engine }) {
+  const isBundled = engine.type === "local" && engine.path.startsWith("bundled:");
   const { data: fileExists, isLoading } = useSWRImmutable(
-    ["file-exists", engine.type === "local" ? engine.path : null],
+    ["file-exists", engine.type === "local" && !isBundled ? engine.path : null],
     async ([, path]) => {
-      if (path === null) return false;
+      if (path === null) return true;
       if (engine.type !== "local") return true;
       const res = await commands.fileExists(path);
-      return res.status === "ok";
+      return res.status === "ok" && res.data;
     },
   );
 
-  const hasError = engine.type === "local" && !isLoading && !fileExists;
+  const hasError = engine.type === "local" && !isBundled && !isLoading && !fileExists;
 
   return (
     <Group wrap="nowrap">
@@ -718,7 +744,11 @@ function EngineName({ engine }: { engine: Engine }) {
           {engine.name} {hasError ? "(file missing)" : ""}
         </Text>
         <Text size="xs" c="dimmed" style={{ wordWrap: "break-word" }} lineClamp={1}>
-          {engine.type === "local" ? engine.path.split(/\/|\\/).slice(-1)[0] : engine.url}
+          {engine.type === "local"
+            ? isBundled
+              ? "Built-in"
+              : engine.path.split(/\/|\\/).slice(-1)[0]
+            : engine.url}
         </Text>
       </Stack>
     </Group>

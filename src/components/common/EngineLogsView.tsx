@@ -17,8 +17,9 @@ import { save } from "@tauri-apps/plugin-dialog";
 import { writeTextFile } from "@tauri-apps/plugin-fs";
 import { useAtomValue } from "jotai";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { EngineLog } from "@/bindings";
+import { commands, type EngineLog } from "@/bindings";
 import { fontSizeAtom } from "@/state/atoms";
+import { unwrap } from "@/utils/unwrap";
 
 export type LogsFilter = "all" | "gui" | "engine";
 
@@ -61,7 +62,11 @@ export default function EngineLogsView({
     const file = await save({ defaultPath: "logs.csv" });
     const content = logs.map((line) => `${line.type}, ${line.value.trimEnd()}`).join("\n");
     if (file) {
-      await writeTextFile(file, content);
+      if (file.startsWith("content://")) {
+        unwrap(await commands.writeTextToPath(file, content, false));
+      } else {
+        await writeTextFile(file, content);
+      }
     }
   }
 

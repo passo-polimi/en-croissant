@@ -1,33 +1,25 @@
 import React, { useEffect, useState } from "react";
 import { useMobileLayout } from "@/hooks/useMobileLayout";
 import {
-  Alert,
+  Badge,
   Button,
   Divider,
   Group,
   Modal,
+  Paper,
   SegmentedControl,
   Select,
+  SimpleGrid,
   Slider,
   Stack,
   Text,
 } from "@mantine/core";
-import {
-  IconDownload,
-  IconFolderOpen,
-  IconSwords,
-  IconUpload,
-} from "@tabler/icons-react";
-import {
-  exportCoachTemplateViaDialog,
-  importCoachPackViaDialog,
-  openCoachesFolder,
-} from "../personas/loadUserPacks";
+import { IconSwords } from "@tabler/icons-react";
 import { resolvePreferredOpponentEngine } from "../opponent/selectEngine";
 import type { AssistanceLevel, CoachPersona } from "../personas/types";
 import type { EngineSettings } from "@/utils/engines";
 import { isMaiaEngine } from "@/utils/engines";
-import { CoachPicker } from "./CoachPicker";
+import { CoachAvatar } from "./CoachAvatar";
 
 export interface CoachGameConfig {
   coach: CoachPersona;
@@ -41,7 +33,7 @@ export interface CoachGameConfig {
 export interface CoachSetupDialogProps {
   opened: boolean;
   onClose: () => void;
-  coaches: CoachPersona[];
+  coaches?: CoachPersona[];
   initialCoach: CoachPersona;
   initialElo?: number;
   initialAssistance?: AssistanceLevel;
@@ -60,14 +52,11 @@ export interface CoachSetupDialogProps {
 export const CoachSetupDialog: React.FC<CoachSetupDialogProps> = ({
   opened,
   onClose,
-  coaches,
   initialCoach,
   initialElo,
   initialAssistance = "friendly",
   availableLocalEngines = [],
   initialOpponentEngineId,
-  packWarnings = [],
-  onUserPackImported,
   onStartGame,
 }) => {
   const [selectedCoach, setSelectedCoach] = useState<CoachPersona>(initialCoach);
@@ -75,50 +64,13 @@ export const CoachSetupDialog: React.FC<CoachSetupDialogProps> = ({
   const [elo, setElo] = useState<number>(initialElo ?? initialCoach.elo.default);
   const [assistance, setAssistance] = useState<AssistanceLevel>(initialAssistance);
   const [opponentEngineId, setOpponentEngineId] = useState<string>(
-    initialOpponentEngineId ?? "auto"
+    initialOpponentEngineId ?? "auto",
   );
-  const [importFeedback, setImportFeedback] = useState<{
-    type: "error" | "success";
-    text: string;
-  } | null>(null);
 
   useEffect(() => {
     setSelectedCoach(initialCoach);
+    setElo((prev) => Math.max(initialCoach.elo.min, Math.min(initialCoach.elo.max, prev)));
   }, [initialCoach]);
-
-  const handleCoachChange = (coach: CoachPersona) => {
-    setSelectedCoach(coach);
-    setElo((prev) => Math.max(coach.elo.min, Math.min(coach.elo.max, prev)));
-  };
-
-  const handleImportPack = async () => {
-    setImportFeedback(null);
-    const res = await importCoachPackViaDialog();
-    if (res.cancelled) return;
-    if (res.error) {
-      setImportFeedback({ type: "error", text: `Errore import: ${res.error}` });
-      return;
-    }
-    if (res.imported) {
-      onUserPackImported?.(res.imported);
-      setSelectedCoach(res.imported);
-      setElo(res.imported.elo.default);
-      setImportFeedback({
-        type: "success",
-        text: `Coach "${res.imported.displayName}" importato con successo!`,
-      });
-    }
-  };
-
-  const handleExportTemplate = async () => {
-    const ok = await exportCoachTemplateViaDialog();
-    if (ok) {
-      setImportFeedback({
-        type: "success",
-        text: "Template JSON esportato! Modificalo e re-importalo per aggiungere nuovi coach.",
-      });
-    }
-  };
 
   const handleStart = () => {
     let finalColor = color;
@@ -149,76 +101,45 @@ export const CoachSetupDialog: React.FC<CoachSetupDialogProps> = ({
           Allenamento con Coach
         </Text>
       }
-      size="xl"
+      size="lg"
       radius={isMobile ? 0 : "md"}
     >
       <Stack gap="md">
-        <div>
-          <Group justify="space-between" align="center" mb="xs" wrap="wrap">
-            <Text fw={600} size="sm">
-              1. Scegli o Importa il tuo Coach
-            </Text>
-            <Group gap="xs">
-              <Button
-                variant="light"
-                size="xs"
-                leftSection={<IconUpload size={14} />}
-                onClick={handleImportPack}
-              >
-                Importa Coach (.json)
-              </Button>
-              <Button
-                variant="subtle"
-                size="xs"
-                leftSection={<IconDownload size={14} />}
-                onClick={handleExportTemplate}
-              >
-                Template JSON
-              </Button>
-              <Button
-                variant="subtle"
-                size="xs"
-                color="gray"
-                leftSection={<IconFolderOpen size={14} />}
-                onClick={() => openCoachesFolder()}
-              >
-                Cartella Pack
-              </Button>
-            </Group>
+        <Paper withBorder p="sm" radius="md">
+          <Group gap="sm" wrap="nowrap" align="center">
+            <CoachAvatar
+              coachId={selectedCoach.id}
+              avatar={selectedCoach.avatar}
+              displayName={selectedCoach.displayName}
+              mood="neutral"
+              size={44}
+              accentColor={selectedCoach.accent}
+            />
+            <Stack gap={2} style={{ flex: 1, minWidth: 0 }}>
+              <Group gap="xs" wrap="nowrap">
+                <Text fw={700} size="sm" truncate>
+                  {selectedCoach.displayName}
+                </Text>
+                <Badge size="xs" variant="light" color={selectedCoach.accent || "teal"}>
+                  {selectedCoach.badge}
+                </Badge>
+              </Group>
+              <Text size="xs" c="dimmed" truncate>
+                {selectedCoach.subtitle}
+              </Text>
+            </Stack>
           </Group>
-
-          {importFeedback && (
-            <Alert
-              color={importFeedback.type === "error" ? "red" : "green"}
-              mb="xs"
-              withCloseButton
-              onClose={() => setImportFeedback(null)}
-            >
-              {importFeedback.text}
-            </Alert>
-          )}
-
-          {packWarnings.length > 0 && (
-            <Alert color="yellow" mb="xs" title="Avvisi su alcuni Pack locali">
-              {packWarnings.map((w) => `${w.file}: ${w.error}`).join(" | ")}
-            </Alert>
-          )}
-
-          <CoachPicker
-            coaches={coaches}
-            selectedCoachId={selectedCoach.id}
-            onSelectCoach={handleCoachChange}
-          />
-        </div>
+        </Paper>
 
         <Divider />
 
-        <Group grow align="flex-start">
+        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
           <Stack gap="xs">
             <Text fw={600} size="sm">
               Colore
             </Text>
             <SegmentedControl
+              fullWidth
               value={color}
               onChange={(val) => setColor(val as "white" | "black" | "random")}
               data={[
@@ -234,6 +155,7 @@ export const CoachSetupDialog: React.FC<CoachSetupDialogProps> = ({
               Modalità di Assistenza
             </Text>
             <SegmentedControl
+              fullWidth
               value={assistance}
               onChange={(val) => setAssistance(val as AssistanceLevel)}
               data={[
@@ -243,7 +165,7 @@ export const CoachSetupDialog: React.FC<CoachSetupDialogProps> = ({
               ]}
             />
           </Stack>
-        </Group>
+        </SimpleGrid>
 
         <div>
           <Group justify="space-between" mb="xs">
@@ -255,6 +177,7 @@ export const CoachSetupDialog: React.FC<CoachSetupDialogProps> = ({
             </Text>
           </Group>
           <Slider
+            mb="lg"
             min={selectedCoach.elo.min}
             max={selectedCoach.elo.max}
             step={25}
@@ -268,44 +191,44 @@ export const CoachSetupDialog: React.FC<CoachSetupDialogProps> = ({
           />
         </div>
 
-        {availableLocalEngines.length > 1 && (() => {
-          const autoResolved = resolvePreferredOpponentEngine(
-            availableLocalEngines,
-            selectedCoach,
-            elo,
-            "auto"
-          );
-          const autoUsesMaia = !!(autoResolved && isMaiaEngine(autoResolved));
-          const autoLabel = autoUsesMaia
-            ? `Automatico (${autoResolved.name} — stile umano per ${selectedCoach.displayName})`
-            : `Automatico (${autoResolved?.name ?? "Stockfish"} + Stile Coach)`;
-          return (
-            <Select
-              label="Motore per il Bot avversario (opzionale)"
-              description={
-                selectedCoach.preferredEngine === "maia"
-                  ? `${selectedCoach.displayName} usa automaticamente Maia Chess (Nodes = 1) per gioco umano; Stockfish resta Analista per Eval Bar e simbolini.`
-                  : "Puoi usare Maia Chess o Rodent IV come avversario, mentre Stockfish resta Analista per Eval Bar e simbolini."
-              }
-              value={opponentEngineId}
-              onChange={(val) => setOpponentEngineId(val ?? "auto")}
-              data={[
-                { value: "auto", label: autoLabel },
-                ...availableLocalEngines.map((e) => ({
-                  value: e.id,
-                  label: e.name,
-                })),
-              ]}
-            />
-          );
-        })()}
+        {availableLocalEngines.length > 1 &&
+          (() => {
+            const autoResolved = resolvePreferredOpponentEngine(
+              availableLocalEngines,
+              selectedCoach,
+              elo,
+              "auto",
+            );
+            const autoUsesMaia = !!(autoResolved && isMaiaEngine(autoResolved));
+            const autoLabel = autoUsesMaia
+              ? `Automatico (${autoResolved.name} — stile umano per ${selectedCoach.displayName})`
+              : `Automatico (${autoResolved?.name ?? "Stockfish"} + Stile Coach)`;
+            return (
+              <Select
+                label="Motore per il Bot avversario (opzionale)"
+                description={
+                  selectedCoach.preferredEngine === "maia"
+                    ? `${selectedCoach.displayName} usa automaticamente Maia Chess (Nodes = 1) per gioco umano; Stockfish resta Analista per Eval Bar e simbolini.`
+                    : "Puoi usare Maia Chess o Rodent IV come avversario, mentre Stockfish resta Analista per Eval Bar e simbolini."
+                }
+                value={opponentEngineId}
+                onChange={(val) => setOpponentEngineId(val ?? "auto")}
+                data={[
+                  { value: "auto", label: autoLabel },
+                  ...availableLocalEngines.map((e) => ({
+                    value: e.id,
+                    label: e.name,
+                  })),
+                ]}
+              />
+            );
+          })()}
 
-        <Group justify="flex-end" mt="md">
-          <Button variant="default" onClick={onClose}>
+        <Group justify="flex-end" grow={isMobile} mt="md">
+          <Button variant="default" size={isMobile ? "md" : "sm"} onClick={onClose}>
             Annulla
           </Button>
           <Button
-            color="green"
             size="md"
             leftSection={<IconSwords size={18} />}
             onClick={handleStart}
